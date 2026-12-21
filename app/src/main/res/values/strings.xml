@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">每日金价</string>
+    <string name="qs_tile_label">实时金价</string>
+    <string name="widget_strip_name">每日金价 · 超薄单行 (4×1)</string>
+    <string name="widget_small_name">每日金价 · 迷你切换 (2×2)</string>
+    <string name="widget_medium_name">每日金价 · 走势切换 (4×2)</string>
+    <string name="widget_large_name">每日金价 · 完整大卡 (4×4)</string>
+    <string name="widget_list_name">每日金价 · 自选行情榜 (4×2)</string>
+    <string name="widget_desc_strip">极薄 1 行行情条，点左侧切换标的，兼容小米 4×1 堆叠</string>
+    <string name="widget_desc_small">点标题一键切换金价/上证指数/ETF，大数字自适应排版</string>
+    <string name="widget_desc_medium">点标题单卡切换多标的，含交易状态微标与小米 4×2 堆叠</string>
+    <string name="widget_desc_large">全市场多周期走势、昨收虚线、定投成本线与近4日收盘</string>
+    <string name="widget_desc_list">同屏展示多只金价/指数/ETF，支持小米 4×2 桌面堆叠</string>
+</resources>

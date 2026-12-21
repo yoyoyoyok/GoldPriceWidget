@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_bg">#B7DEFA</color>
+    <color name="app_bg">#0C1110</color>
+    <color name="card_bg">#161D1C</color>
+    <color name="card_border">#22FFFFFF</color>
+    <color name="surface_subtle">#1E2725</color>
+    <color name="surface_inset">#121817</color>
+    <color name="surface_pill_active">#ECF2F0</color>
+    <color name="surface_accent_soft">#1D3A31</color>
+    <color name="nav_bar_bg">#EB1B2322</color>
+    <color name="nav_active_pill">#2A3533</color>
+    <color name="fab_bg">#ECF2F0</color>
+    <color name="fab_fg">#141819</color>
+    <color name="widget_chip_bg">#22FFFFFF</color>
+    <color name="text_primary">#F2F6F5</color>
+    <color name="text_secondary">#9AA8A5</color>
+    <color name="text_muted">#7A8885</color>
+    <color name="accent_fresh">#34D399</color>
+    <color name="accent_fresh_end">#10B981</color>
+    <color name="divider">#222C2A</color>
+    <color name="ripple_color">#20FFFFFF</color>
+    <color name="switch_track_off">#2D3836</color>
+
+    <color name="monet_bg_100">@android:color/system_neutral1_900</color>
+    <color name="monet_bg_80">#CC16181C</color>
+    <color name="monet_bg_35">#5916181C</color>
+    <color name="glass_glow_start">#142822</color>
+    <color name="glass_glow_mid">#0F1615</color>
+</resources>

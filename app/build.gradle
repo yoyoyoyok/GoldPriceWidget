@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 签名信息全部来自环境变量或 Gradle 属性，严禁把 keystore 和密码提交到仓库。
+// 未提供 GOLDWIDGET_KEYSTORE_FILE 时，Release 构建回退为 Android 默认 debug 签名。
+def signingValue = { String key ->
+    def fromEnv = System.getenv(key)
+    def fromProp = project.findProperty(key)
+    def raw = (fromEnv != null && fromEnv.toString().trim()) ? fromEnv : fromProp
+    return raw == null ? null : raw.toString().trim()
+}
+
+def releaseKeystorePath = signingValue('GOLDWIDGET_KEYSTORE_FILE')
+def hasReleaseSigning = releaseKeystorePath != null
+
+if (hasReleaseSigning) {
+    ['GOLDWIDGET_KEYSTORE_PASSWORD', 'GOLDWIDGET_KEY_ALIAS', 'GOLDWIDGET_KEY_PASSWORD'].each { key ->
+        if (!signingValue(key)) {
+            throw new GradleException("缺少签名配置 ${key}。请设置 GOLDWIDGET_KEYSTORE_FILE / GOLDWIDGET_KEYSTORE_PASSWORD / GOLDWIDGET_KEY_ALIAS / GOLDWIDGET_KEY_PASSWORD，或移除 GOLDWIDGET_KEYSTORE_FILE 以回退 debug 签名。")
+        }
+    }
+}
+
+android {
+    namespace 'com.goldwidget.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.goldwidget.app"
+        minSdk 31
+        targetSdk 34
+        versionCode 25
+        versionName "8.1.6"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile rootProject.file(releaseKeystorePath)
+                storePassword signingValue('GOLDWIDGET_KEYSTORE_PASSWORD')
+                keyAlias signingValue('GOLDWIDGET_KEY_ALIAS')
+                keyPassword signingValue('GOLDWIDGET_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = hasReleaseSigning
+                    ? signingConfigs.getByName("release")
+                    : signingConfigs.getByName("debug")
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // 零第三方依赖：纯原生 Android 12-17 Framework API，极致轻量省电
+}
