@@ -75,7 +75,7 @@ public class WidgetUpdater {
 
     public static void refreshSpecificWidgetsBlocking(Context appCtx, int[] targetIds) {
         if (targetIds == null || targetIds.length == 0) {
-            refreshBlocking(appCtx, false);
+            refreshBlocking(appCtx, true);
             return;
         }
         Set<Integer> targetSet = new HashSet<>();
@@ -83,7 +83,7 @@ public class WidgetUpdater {
             if (id > 0) targetSet.add(id);
         }
         if (targetSet.isEmpty()) {
-            refreshBlocking(appCtx, false);
+            refreshBlocking(appCtx, true);
             return;
         }
 
@@ -215,7 +215,7 @@ public class WidgetUpdater {
             listItems = Prefs.loadListCache(appCtx);
         }
 
-        String sig = buildRenderSignature(appCtx, dataMap, listItems);
+        String sig = buildRenderSignature(appCtx, needed, dataMap, listItems);
         if (!forceRedraw && sig.equals(Prefs.getLastRenderSig(appCtx))) return;
         Prefs.setLastRenderSig(appCtx, sig);
 
@@ -258,6 +258,19 @@ public class WidgetUpdater {
                 }
             }
         }
+        if (Prefs.isLiveWatchActive(ctx)) {
+            WatchEntry liveEntry = Prefs.getLiveWatchEntry(ctx);
+            map.put(liveEntry.secid, liveEntry);
+        }
+        if (Prefs.isAlertEnabled(ctx)) {
+            for (WatchEntry w : Prefs.getWatchlist(ctx)) {
+                if (Prefs.getAlertLow(ctx, w.secid) > 0
+                        || Prefs.getAlertHigh(ctx, w.secid) > 0
+                        || Prefs.getAlertPct(ctx, w.secid) > 0) {
+                    map.put(w.secid, w);
+                }
+            }
+        }
         if (map.isEmpty()) {
             WatchEntry def = Prefs.getActiveSymbol(ctx, 0);
             map.put(def.secid, def);
@@ -270,20 +283,24 @@ public class WidgetUpdater {
         return ids != null && ids.length > 0;
     }
 
-    private static String buildRenderSignature(Context ctx, Map<String, GoldData> map, List<QuoteItem> list) {
+    private static String buildRenderSignature(Context ctx, Map<String, WatchEntry> needed, Map<String, GoldData> map, List<QuoteItem> list) {
         StringBuilder sb = new StringBuilder();
         sb.append(Prefs.isRedUp(ctx)).append("|")
           .append(Prefs.isLiveWatchActive(ctx)).append("|")
+          .append(Prefs.getLiveWatchSecid(ctx)).append("|")
           .append(Prefs.isHoldingEnabled(ctx)).append("|")
           .append(Prefs.isSymbolDotEnabled(ctx)).append("|")
-          .append(Math.round(Prefs.getCostPrice(ctx) * 100)).append("|")
-          .append(Math.round(Prefs.getHoldGrams(ctx) * 100)).append("|");
+          .append(Prefs.getHoldingLotsRaw(ctx).hashCode()).append("|");
         for (Map.Entry<String, GoldData> e : map.entrySet()) {
-            sb.append(e.getKey()).append("=");
-            if (e.getValue() != null) sb.append(e.getValue().dataFingerprint());
+            WatchEntry we = needed != null ? needed.get(e.getKey()) : null;
+            sb.append(e.getKey()).append("@").append(MarketSchedule.getSessionLabel(we)).append("=");
+            if (e.getValue() != null) {
+                sb.append(e.getValue().dataFingerprint()).append("#").append(e.getValue().updatedAtMs / 60_000L);
+            }
             sb.append(";");
         }
         if (list != null) {
+            sb.append("L#").append(Prefs.loadListUpdatedMs(ctx) / 60_000L).append("|");
             for (QuoteItem q : list) sb.append(q.code).append(":").append(Math.round(q.price * 1000)).append(",");
         }
         return sb.toString();
@@ -363,7 +380,8 @@ public class WidgetUpdater {
 
         boolean redUp = Prefs.isRedUp(ctx);
         int periodDays = Prefs.getPeriodDays(ctx, widgetId);
-        boolean liveActive = Prefs.isLiveWatchActive(ctx);
+        boolean liveActive = Prefs.isLiveWatchActive(ctx)
+                && entry.secid.equals(Prefs.getLiveWatchEntry(ctx).secid);
         boolean locked = Prefs.isSymbolLocked(ctx, widgetId);
         ThemePalette palette = ThemePalette.resolve(ctx, widgetId);
         List<WatchEntry> watchlist = Prefs.getWatchlist(ctx);
@@ -447,23 +465,24 @@ public class WidgetUpdater {
         if (sizeType == 1) {
             rv.setTextViewText(R.id.tv_time, statusPrefix + " · " + hhmm);
         } else if (sizeType == 2) {
-            String shortTag = entry.isCnyGold() ? "Au99" : (entry.isUsdGold() ? "XAU" : entry.code);
+            String shortTag = entry.isCnyGold() ? "积存金" : (entry.isLondonGold() ? "伦敦金" : (entry.isUsdGold() ? "COMEX" : entry.code));
             rv.setTextViewText(R.id.tv_time, statusPrefix + " · " + shortTag + " · " + hhmm);
         } else {
             rv.setTextViewText(R.id.tv_time, statusPrefix + " · " + data.sourceName + " · " + fullTime);
         }
 
-        boolean holdEnabled = entry.isCnyGold() && Prefs.isHoldingEnabled(ctx);
-        double costPrice = Prefs.getCostPrice(ctx);
-        double holdGrams = Prefs.getHoldGrams(ctx);
+        boolean holdEnabled = Prefs.isHoldingEnabled(ctx);
+        double costPrice = Prefs.getCostPrice(ctx, entry.secid);
+        double holdGrams = Prefs.getHoldGrams(ctx, entry.secid);
         if (sizeType >= 2) {
             if (holdEnabled && costPrice > 0 && holdGrams > 0) {
                 double profit = (price - costPrice) * holdGrams;
                 double profitPct = (price - costPrice) / costPrice * 100.0;
                 String pSign = profit >= 0 ? "+" : "";
+                String curr = HoldingLot.currencySymbol(entry);
                 rv.setTextViewText(R.id.tv_holding,
                         String.format(Locale.US, "持仓 %s%s%.1f (%s%.1f%%)",
-                                pSign, entry.isCnyGold() ? "¥" : "$", profit, pSign, profitPct));
+                                pSign, curr, profit, pSign, profitPct));
                 rv.setTextColor(R.id.tv_holding, ChartRenderer.getTrendColor(profit >= 0, redUp));
             } else {
                 rv.setTextViewText(R.id.tv_holding,
@@ -478,7 +497,7 @@ public class WidgetUpdater {
         int pxW = Math.max(220, Math.min(960, Math.round(chartWDp * density)));
         int pxH = Math.max(110, Math.min(540, Math.round(chartHDp * density)));
 
-        boolean isIntraday = (periodDays == 1 && !data.intradayPoints.isEmpty());
+        boolean isIntraday = (periodDays == 1 && data.intradayPoints.size() >= 2);
         Bitmap chart = ChartRenderer.render(ctx, data.slice(periodDays), pxW, pxH,
                 sizeType == 3, sizeType >= 2, isIntraday, data.prevClose,
                 redUp, palette, (holdEnabled && costPrice > 0) ? costPrice : 0.0);
@@ -561,7 +580,7 @@ public class WidgetUpdater {
             rv.setInt(R.id.tv_pill, "setBackgroundResource", useRedPill ? R.drawable.pill_red : R.drawable.pill_green);
 
             List<Double> sp = new ArrayList<>();
-            List<GoldData.Point> src = !data.intradayPoints.isEmpty() ? data.intradayPoints : data.slice(15);
+            List<GoldData.Point> src = data.intradayPoints.size() >= 2 ? data.intradayPoints : data.slice(15);
             for (GoldData.Point p : src) sp.add(p.price);
             Bitmap spark = ChartRenderer.renderMiniSpark(sp, data.prevClose, 180, 72, isUp, redUp);
             rv.setImageViewBitmap(R.id.iv_spark, spark);
@@ -668,6 +687,7 @@ public class WidgetUpdater {
     private static void bindPeriodBtn(Context ctx, Class<?> cls, RemoteViews rv,
                                       int viewId, int widgetId, int days, boolean active, ThemePalette palette) {
         rv.setTextColor(viewId, active ? palette.accentColor : palette.mutedText);
-        bindWidgetAction(ctx, cls, rv, viewId, ACTION_SET_PERIOD, widgetId, 10 + days, days);
+        int slot = days == 1 ? 11 : (days == 7 ? 12 : (days == 30 ? 13 : 14));
+        bindWidgetAction(ctx, cls, rv, viewId, ACTION_SET_PERIOD, widgetId, slot, days);
     }
 }

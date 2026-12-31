@@ -33,14 +33,16 @@ public class QuoteItem {
 
     public JSONObject toJson() throws Exception {
         JSONObject o = new JSONObject();
-        o.put("name", name);
-        o.put("tag", marketTag);
-        o.put("code", code);
-        o.put("price", price);
-        o.put("prev", prevClose);
+        o.put("name", name != null ? name : "--");
+        o.put("tag", marketTag != null ? marketTag : "");
+        o.put("code", code != null ? code : "");
+        o.put("price", Double.isFinite(price) ? price : 0.0);
+        o.put("prev", Double.isFinite(prevClose) ? prevClose : 0.0);
         o.put("dec", decimals);
         JSONArray a = new JSONArray();
-        for (Double d : spark) a.put(d);
+        for (Double d : spark) {
+            if (d != null && Double.isFinite(d)) a.put(d);
+        }
         o.put("spark", a);
         return o;
     }

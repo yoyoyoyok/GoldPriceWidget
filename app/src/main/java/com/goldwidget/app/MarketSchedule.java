@@ -8,9 +8,13 @@ import java.util.TimeZone;
 
 public class MarketSchedule {
     public static boolean shouldAutoRefreshNow(Context ctx) {
+        if (!isTradingHours()) return false;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-        if (pm != null && !pm.isInteractive()) return false;
-        return isTradingHours();
+        if (pm != null && !pm.isInteractive()) {
+            // 息屏期间仅当用户开启了有效的到价/异动提醒规则时才允许后台拉取，其余情况保持零耗电
+            return Prefs.hasAnyAlertRule(ctx);
+        }
+        return true;
     }
 
     public static boolean isTradingHours() {
@@ -18,7 +22,7 @@ public class MarketSchedule {
         int dow = cal.get(Calendar.DAY_OF_WEEK);
         int hour = cal.get(Calendar.HOUR_OF_DAY);
         if (dow == Calendar.SUNDAY) return false;
-        if (dow == Calendar.SATURDAY && hour >= 4) return false;
+        if (dow == Calendar.SATURDAY && hour >= 5) return false;
         if (dow == Calendar.MONDAY && hour < 6) return false;
         return true;
     }
@@ -32,13 +36,21 @@ public class MarketSchedule {
         int mins = h * 60 + m;
 
         if (entry == null || entry.isCnyGold()) {
-            // 上金所 Au99.99：日盘 09:00-15:30，夜盘 20:00-次日02:30（周一早无夜盘，周六02:30后休市）
+            // 浙商银行积存金（主流银行中交易时段最长）：周一 09:00 至周六 02:30 连续交易，每日 23:50-00:10 系统清算暂停
             if (dow == Calendar.SUNDAY) return "休市";
-            if (dow == Calendar.SATURDAY) return mins < 150 ? "夜盘" : "休市";
-            if (dow == Calendar.MONDAY && mins < 540) return "休市";
-            if (mins >= 540 && mins <= 930) return "盘中";
-            if (mins >= 1200 || mins < 150) return "夜盘";
-            return "休市";
+            if (dow == Calendar.SATURDAY) {
+                if (mins < 10) return "清算";
+                return mins < 150 ? "夜盘" : "休市";
+            }
+            if (dow == Calendar.MONDAY) {
+                if (mins < 540) return "休市";
+                if (mins >= 1430) return "清算";
+                return mins >= 1200 ? "夜盘" : "盘中";
+            }
+            // 周二至周五 24 小时连续交易（仅 23:50-00:10 系统清算暂停）
+            if (mins < 10 || mins >= 1430) return "清算";
+            if (mins < 360 || mins >= 1200) return "夜盘";
+            return "盘中";
         }
 
         if (entry.isUsdGold() || "US".equals(entry.marketTag) || "FX".equals(entry.marketTag)) {

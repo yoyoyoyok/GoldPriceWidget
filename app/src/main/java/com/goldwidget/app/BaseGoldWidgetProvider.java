@@ -71,6 +71,9 @@ public abstract class BaseGoldWidgetProvider extends AppWidgetProvider {
         }
         Prefs.invalidateRenderSig(context);
         WidgetUpdater.updateAllWidgetsFromCache(context);
+        if (appWidgetId > 0) {
+            runTargetedRefreshWithGoAsync(context, new int[]{appWidgetId});
+        }
     }
 
     @Override
@@ -88,13 +91,21 @@ public abstract class BaseGoldWidgetProvider extends AppWidgetProvider {
         int targetId = intent.getIntExtra(WidgetUpdater.EXTRA_TARGET_WIDGET_ID, 0);
 
         if (ACTION_MIUI_UPDATE.equals(action)) {
-            // 小米 HyperOS 曝光刷新：仅刷新当前被滑出/展示的特定卡片
+            // 小米 HyperOS 曝光刷新：兼容数组与单 ID，仅刷新当前被滑出/展示的特定卡片
             int[] ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS);
+            if (ids == null || ids.length == 0) {
+                int singleId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+                if (singleId > 0) ids = new int[]{singleId};
+            }
             runTargetedRefreshWithGoAsync(context, ids);
         } else if (WidgetUpdater.ACTION_REFRESH.equals(action)) {
             runRefreshWithGoAsync(context, true);
         } else if (WidgetUpdater.ACTION_LIVE_WATCH.equals(action)) {
-            LiveWatchService.toggle(context);
+            String targetSecid = null;
+            if (targetId > 0 && !(this instanceof GoldWidgetListProvider)) {
+                targetSecid = Prefs.getActiveSymbol(context, targetId).secid;
+            }
+            LiveWatchService.toggle(context, targetSecid);
         } else if (WidgetUpdater.ACTION_CYCLE_PERIOD.equals(action)) {
             Prefs.cyclePeriodDays(context, targetId);
             Prefs.invalidateRenderSig(context);

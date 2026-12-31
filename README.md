@@ -2,7 +2,7 @@
 
 一款为 **小米 HyperOS / Android 12+** 打造的极简全市场行情桌面小组件。纯原生 Java + Android Framework 实现，**零第三方依赖**，安装包不到 350 KB。
 
-> 当前源码版本：**v8.1.6**（versionCode 25）
+> 当前源码版本：**v9.2.2**（versionCode 40）
 
 ## 功能特性
 
@@ -54,7 +54,7 @@ export ANDROID_HOME="$HOME/Android/Sdk"   # 按实际 SDK 路径修改
 bash build_apk.sh
 ```
 
-产物位于 `build_cli/GoldPriceWidget-v8.1.6.apk`。脚本默认读取 `$ANDROID_HOME`（未设置时回退到 `$HOME/android-sdk`）。
+产物位于 `build_cli/GoldPriceWidget-v9.2.2.apk`。脚本默认读取 `$ANDROID_HOME`（未设置时回退到 `$HOME/android-sdk`）。
 
 ### 签名配置
 
@@ -89,7 +89,7 @@ bash build_apk.sh
 ```text
 .
 ├── app/
-│   ├── build.gradle                 # 应用模块配置（versionName 8.1.6）
+│   ├── build.gradle                 # 应用模块配置（versionName 9.2.2）
 │   └── src/main/
 │       ├── AndroidManifest.xml      # 小组件、磁贴、前台服务声明
 │       ├── java/com/goldwidget/app/

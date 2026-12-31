@@ -25,15 +25,19 @@ public class WatchEntry {
     }
 
     public boolean isGold() {
-        return "118.AU9999".equals(secid) || "101.GC00Y".equals(secid);
+        return "118.AU9999".equals(secid) || "101.GC00Y".equals(secid) || "122.XAU".equals(secid);
     }
 
     public boolean isCnyGold() {
         return "118.AU9999".equals(secid);
     }
 
-        public boolean isUsdGold() {
-        return "101.GC00Y".equals(secid);
+    public boolean isLondonGold() {
+        return "122.XAU".equals(secid);
+    }
+
+    public boolean isUsdGold() {
+        return "101.GC00Y".equals(secid) || "122.XAU".equals(secid);
     }
 
     /** 叠放露边视觉区分微色点：黄金暖金 / A股指数天蓝 / 港美指数靛紫 / ETF薄荷绿 / 个股珊瑚红 */
@@ -51,7 +55,7 @@ public class WatchEntry {
 
     public static String inferUnit(String secid, String code) {
         if ("118.AU9999".equals(secid)) return "元/克";
-        if ("101.GC00Y".equals(secid)) return "USD/oz";
+        if ("101.GC00Y".equals(secid) || "122.XAU".equals(secid)) return "USD/oz";
         if (secid != null && (secid.equals("1.000001") || secid.equals("0.399001")
                 || secid.equals("0.399006") || secid.equals("1.000300")
                 || secid.startsWith("100."))) {
@@ -63,7 +67,8 @@ public class WatchEntry {
     /** 内置热门全市场快捷标的（金价 + A股大盘指数 + 全球指数 + 黄金ETF） */
     public static List<WatchEntry> builtInPresets() {
         List<WatchEntry> list = new ArrayList<>();
-        list.add(new WatchEntry("118.AU9999", "国内金价", "SGE", "AU9999", 2, "元/克"));
+        list.add(new WatchEntry("118.AU9999", "浙商积存金", "积存金", "CZB", 2, "元/克"));
+        list.add(new WatchEntry("122.XAU", "伦敦金价", "LDN", "XAU", 2, "USD/oz"));
         list.add(new WatchEntry("101.GC00Y", "国际金价", "CMX", "XAUUSD", 1, "USD/oz"));
         list.add(new WatchEntry("100.UDI", "美元指数", "FX", "DXY", 2, "点"));
         list.add(new WatchEntry("1.000001", "上证指数", "SH", "000001", 2, "点"));
@@ -95,10 +100,15 @@ public class WatchEntry {
         String label = customName != null ? customName.trim() : "";
 
         // 常见名称与别名直接识别
-        if (c.equals("AU9999") || c.equals("AU99.99") || c.equals("118.AU9999") || raw.contains("国内金")) {
-            return new WatchEntry("118.AU9999", label.isEmpty() ? "国内金价" : label, "SGE", "AU9999", 2, "元/克");
+        if (c.equals("AU9999") || c.equals("AU99.99") || c.equals("118.AU9999") || c.equals("CZB")
+                || raw.contains("积存金") || raw.contains("浙商") || raw.contains("国内金")) {
+            return new WatchEntry("118.AU9999", label.isEmpty() ? "浙商积存金" : label, "积存金", "CZB", 2, "元/克");
         }
-        if (c.equals("XAUUSD") || c.equals("GC") || c.equals("GC00Y") || c.equals("101.GC00Y") || c.equals("XAU") || raw.contains("国际金")) {
+        if (c.equals("XAU") || c.equals("LLG") || c.equals("LDN") || c.equals("122.XAU")
+                || raw.contains("伦敦金") || raw.contains("现货黄金")) {
+            return new WatchEntry("122.XAU", label.isEmpty() ? "伦敦金价" : label, "LDN", "XAU", 2, "USD/oz");
+        }
+        if (c.equals("XAUUSD") || c.equals("GC") || c.equals("GC00Y") || c.equals("101.GC00Y") || raw.contains("国际金")) {
             return new WatchEntry("101.GC00Y", label.isEmpty() ? "国际金价" : label, "CMX", "XAUUSD", 1, "USD/oz");
         }
         if (c.equals("SH000001") || c.equals("1.000001") || raw.contains("上证")) {
@@ -157,7 +167,8 @@ public class WatchEntry {
 
     public static List<WatchEntry> defaultList() {
         List<WatchEntry> list = new ArrayList<>();
-        list.add(new WatchEntry("118.AU9999", "国内金价", "SGE", "AU9999", 2, "元/克"));
+        list.add(new WatchEntry("118.AU9999", "浙商积存金", "积存金", "CZB", 2, "元/克"));
+        list.add(new WatchEntry("122.XAU", "伦敦金价", "LDN", "XAU", 2, "USD/oz"));
         list.add(new WatchEntry("1.000001", "上证指数", "SH", "000001", 2, "点"));
         list.add(new WatchEntry("1.518850", "黄金ETF华夏", "SH", "518850", 3, "元"));
         list.add(new WatchEntry("101.GC00Y", "国际金价", "CMX", "XAUUSD", 1, "USD/oz"));

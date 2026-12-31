@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
 PLATFORM_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
-VERSION_NAME="8.1.6"
+VERSION_NAME="9.2.2"
 
 OUT_DIR="build_cli"
 rm -rf "$OUT_DIR"
@@ -24,7 +24,7 @@ APKSIGNER="$BUILD_TOOLS/apksigner"
   --manifest app/src/main/AndroidManifest.xml \
   --min-sdk-version 31 \
   --target-sdk-version 34 \
-  --version-code 25 \
+  --version-code 40 \
   --version-name "$VERSION_NAME" \
   --java "$OUT_DIR/gen" \
   -o "$OUT_DIR/app-unaligned.apk" \

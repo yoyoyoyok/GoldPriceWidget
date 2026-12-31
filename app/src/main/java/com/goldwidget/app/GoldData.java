@@ -62,7 +62,7 @@ public class GoldData {
 
     public List<Point> slice(int periodDays) {
         if (periodDays == 1) {
-            if (!intradayPoints.isEmpty()) return intradayPoints;
+            if (intradayPoints.size() >= 2) return intradayPoints;
             return slice(7);
         }
         if (points.isEmpty()) return new ArrayList<>();
@@ -70,15 +70,19 @@ public class GoldData {
         return points.subList(points.size() - count, points.size());
     }
 
+    private static double safeNum(double v) {
+        return Double.isFinite(v) ? v : 0.0;
+    }
+
     public String toJson() {
         try {
             JSONObject obj = new JSONObject();
-            obj.put("market", market);
-            obj.put("currentPrice", currentPrice);
-            obj.put("prevClose", prevClose);
-            obj.put("dayHigh", dayHigh);
-            obj.put("dayLow", dayLow);
-            obj.put("sourceName", sourceName);
+            obj.put("market", market != null ? market : "");
+            obj.put("currentPrice", safeNum(currentPrice));
+            obj.put("prevClose", safeNum(prevClose));
+            obj.put("dayHigh", safeNum(dayHigh));
+            obj.put("dayLow", safeNum(dayLow));
+            obj.put("sourceName", sourceName != null ? sourceName : "");
             obj.put("updatedAtMs", updatedAtMs);
             obj.put("points", encodePoints(points));
             obj.put("intradayPoints", encodePoints(intradayPoints));
@@ -91,10 +95,11 @@ public class GoldData {
     private static JSONArray encodePoints(List<Point> list) throws Exception {
         JSONArray arr = new JSONArray();
         for (Point p : list) {
+            if (p == null || !Double.isFinite(p.price)) continue;
             JSONObject po = new JSONObject();
-            po.put("d", p.date);
+            po.put("d", p.date != null ? p.date : "");
             po.put("p", p.price);
-            po.put("c", p.changePct);
+            po.put("c", safeNum(p.changePct));
             arr.put(po);
         }
         return arr;

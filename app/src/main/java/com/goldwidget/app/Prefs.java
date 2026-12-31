@@ -254,19 +254,83 @@ public class Prefs {
     public static boolean isRedUp(Context ctx) { return sp(ctx).getBoolean("red_up", true); }
     public static void setRedUp(Context ctx, boolean redUp) { sp(ctx).edit().putBoolean("red_up", redUp).apply(); }
 
-    public static int getRefreshMinutes(Context ctx) { return sp(ctx).getInt("refresh_minutes", 60); }
+    public static int getRefreshMinutes(Context ctx) { return sp(ctx).getInt("refresh_minutes", 15); }
     public static void setRefreshMinutes(Context ctx, int minutes) { sp(ctx).edit().putInt("refresh_minutes", minutes).apply(); }
 
+    public static long getLiveWatchUntil(Context ctx) {
+        return sp(ctx).getLong("live_until_ms", 0L);
+    }
     public static boolean isLiveWatchActive(Context ctx) {
-        return System.currentTimeMillis() < sp(ctx).getLong("live_until_ms", 0L);
+        return System.currentTimeMillis() < getLiveWatchUntil(ctx);
     }
     public static void setLiveWatchUntil(Context ctx, long untilMs) {
         sp(ctx).edit().putLong("live_until_ms", untilMs).apply();
     }
+    public static String getLiveWatchSecid(Context ctx) {
+        return sp(ctx).getString("live_watch_secid", "");
+    }
+    public static void setLiveWatchSecid(Context ctx, String secid) {
+        sp(ctx).edit().putString("live_watch_secid", secid != null ? secid : "").apply();
+    }
+    public static WatchEntry getLiveWatchEntry(Context ctx) {
+        String secid = getLiveWatchSecid(ctx);
+        if (secid != null && !secid.isEmpty()) {
+            for (WatchEntry w : getWatchlist(ctx)) {
+                if (w.secid.equals(secid)) return w;
+            }
+            WatchEntry preset = WatchEntry.findPresetBySecid(secid);
+            if (preset != null) return preset;
+        }
+        return getActiveSymbol(ctx, 0);
+    }
+    public static int getLiveDurationMinutes(Context ctx) {
+        int m = sp(ctx).getInt("live_duration_min", 3);
+        return (m == 10 || m == 30) ? m : 3;
+    }
+    public static void setLiveDurationMinutes(Context ctx, int mins) {
+        int v = (mins == 10 || mins == 30) ? mins : 3;
+        sp(ctx).edit().putInt("live_duration_min", v).apply();
+    }
+    public static int getLiveTickSeconds(Context ctx) {
+        int s = sp(ctx).getInt("live_tick_sec", 20);
+        return (s == 10 || s == 30) ? s : 20;
+    }
+    public static void setLiveTickSeconds(Context ctx, int secs) {
+        int v = (secs == 10 || secs == 30) ? secs : 20;
+        sp(ctx).edit().putInt("live_tick_sec", v).apply();
+    }
+    public static boolean isLiveKeepScreenOff(Context ctx) {
+        return sp(ctx).getBoolean("live_keep_screen_off", false);
+    }
+    public static void setLiveKeepScreenOff(Context ctx, boolean keep) {
+        sp(ctx).edit().putBoolean("live_keep_screen_off", keep).apply();
+    }
 
     // ---------- 全市场关注标的池（走势图切换 & 行情列表共用） ----------
     public static List<WatchEntry> getWatchlist(Context ctx) {
-        return WatchEntry.fromJson(sp(ctx).getString("custom_watchlist", ""));
+        List<WatchEntry> list = WatchEntry.fromJson(sp(ctx).getString("custom_watchlist", ""));
+        boolean migrated = false;
+        for (int i = 0; i < list.size(); i++) {
+            WatchEntry w = list.get(i);
+            if ("118.AU9999".equals(w.secid) && "国内金价".equals(w.name) && "SGE".equals(w.marketTag)) {
+                list.set(i, new WatchEntry("118.AU9999", "浙商积存金", "积存金", "CZB", 2, "元/克"));
+                migrated = true;
+            }
+        }
+        if (!sp(ctx).getBoolean("migrated_london_gold_v920", false)) {
+            boolean hasLondon = false;
+            for (WatchEntry w : list) {
+                if ("122.XAU".equals(w.secid)) { hasLondon = true; break; }
+            }
+            if (!hasLondon) {
+                int insertPos = Math.min(1, list.size());
+                list.add(insertPos, new WatchEntry("122.XAU", "伦敦金价", "LDN", "XAU", 2, "USD/oz"));
+                migrated = true;
+            }
+            sp(ctx).edit().putBoolean("migrated_london_gold_v920", true).apply();
+        }
+        if (migrated) saveWatchlist(ctx, list);
+        return list;
     }
     public static void saveWatchlist(Context ctx, List<WatchEntry> list) {
         sp(ctx).edit().putString("custom_watchlist", WatchEntry.toJson(list)).apply();
@@ -276,17 +340,26 @@ public class Prefs {
     public static boolean isHoldingEnabled(Context ctx) { return sp(ctx).getBoolean("holding_enabled", false); }
     public static void setHoldingEnabled(Context ctx, boolean enabled) { sp(ctx).edit().putBoolean("holding_enabled", enabled).apply(); }
 
+    public static String getHoldingLotsRaw(Context ctx) {
+        return sp(ctx).getString("holding_lots", "");
+    }
     public static List<HoldingLot> getHoldingLots(Context ctx) {
-        return HoldingLot.fromJson(sp(ctx).getString("holding_lots", ""));
+        return HoldingLot.fromJson(getHoldingLotsRaw(ctx));
     }
     public static void saveHoldingLots(Context ctx, List<HoldingLot> lots) {
         sp(ctx).edit().putString("holding_lots", HoldingLot.toJson(lots)).apply();
     }
     public static double getCostPrice(Context ctx) {
-        return HoldingLot.weightedAvgPrice(getHoldingLots(ctx));
+        return getCostPrice(ctx, HoldingLot.DEFAULT_SECID);
     }
     public static double getHoldGrams(Context ctx) {
-        return HoldingLot.totalGrams(getHoldingLots(ctx));
+        return getHoldGrams(ctx, HoldingLot.DEFAULT_SECID);
+    }
+    public static double getCostPrice(Context ctx, String secid) {
+        return HoldingLot.weightedAvgPrice(getHoldingLots(ctx), secid);
+    }
+    public static double getHoldGrams(Context ctx, String secid) {
+        return HoldingLot.totalGrams(getHoldingLots(ctx), secid);
     }
 
     // ---------- 多标的独立到价提醒（向后兼容旧版国内金价阈值） ----------
@@ -319,6 +392,30 @@ public class Prefs {
         sp(ctx).edit().putLong("alert_high_" + secid, Double.doubleToRawLongBits(v)).apply();
     }
 
+    public static double getAlertPct(Context ctx, String secid) {
+        if (secid == null || secid.isEmpty()) secid = "118.AU9999";
+        String k = "alert_pct_" + secid;
+        if (sp(ctx).contains(k)) return Double.longBitsToDouble(sp(ctx).getLong(k, Double.doubleToRawLongBits(0.0)));
+        return 0.0;
+    }
+
+    public static void setAlertPct(Context ctx, String secid, double v) {
+        if (secid == null || secid.isEmpty()) secid = "118.AU9999";
+        sp(ctx).edit().putLong("alert_pct_" + secid, Double.doubleToRawLongBits(Math.max(0.0, v))).apply();
+    }
+
+    public static boolean hasAnyAlertRule(Context ctx) {
+        if (!isAlertEnabled(ctx)) return false;
+        for (WatchEntry w : getWatchlist(ctx)) {
+            if (getAlertLow(ctx, w.secid) > 0
+                    || getAlertHigh(ctx, w.secid) > 0
+                    || getAlertPct(ctx, w.secid) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static long getLastAlertTime(Context ctx, String k) { return sp(ctx).getLong("last_alert_" + k, 0L); }
     public static void setLastAlertTime(Context ctx, String k, long ms) { sp(ctx).edit().putLong("last_alert_" + k, ms).apply(); }
 
@@ -336,12 +433,15 @@ public class Prefs {
     public static String exportBackupJson(Context ctx) {
         try {
             JSONObject root = new JSONObject();
-            root.put("ver", 630);
+            root.put("ver", 820);
             root.put("watchlist", sp(ctx).getString("custom_watchlist", WatchEntry.toJson(getWatchlist(ctx))));
             root.put("holding_enabled", isHoldingEnabled(ctx));
             root.put("holding_lots", sp(ctx).getString("holding_lots", "[]"));
             root.put("red_up", isRedUp(ctx));
             root.put("refresh_minutes", getRefreshMinutes(ctx));
+            root.put("live_duration_min", getLiveDurationMinutes(ctx));
+            root.put("live_tick_sec", getLiveTickSeconds(ctx));
+            root.put("live_keep_screen_off", isLiveKeepScreenOff(ctx));
             root.put("theme_mode", getThemeMode(ctx, 0));
             root.put("bg_opacity", getBgOpacity(ctx, 0));
             root.put("period_days", getPeriodDays(ctx, 0));
@@ -351,10 +451,12 @@ public class Prefs {
             for (WatchEntry w : getWatchlist(ctx)) {
                 double lo = getAlertLow(ctx, w.secid);
                 double hi = getAlertHigh(ctx, w.secid);
-                if (lo > 0 || hi > 0) {
+                double pct = getAlertPct(ctx, w.secid);
+                if (lo > 0 || hi > 0 || pct > 0) {
                     JSONObject ao = new JSONObject();
                     ao.put("low", lo);
                     ao.put("high", hi);
+                    ao.put("pct", pct);
                     alerts.put(w.secid, ao);
                 }
             }
@@ -381,7 +483,10 @@ public class Prefs {
                 ed.putString("holding_lots", HoldingLot.toJson(lots));
             }
             if (root.has("red_up")) ed.putBoolean("red_up", root.optBoolean("red_up", true));
-            if (root.has("refresh_minutes")) ed.putInt("refresh_minutes", root.optInt("refresh_minutes", 60));
+            if (root.has("refresh_minutes")) ed.putInt("refresh_minutes", root.optInt("refresh_minutes", 15));
+            if (root.has("live_duration_min")) ed.putInt("live_duration_min", root.optInt("live_duration_min", 3));
+            if (root.has("live_tick_sec")) ed.putInt("live_tick_sec", root.optInt("live_tick_sec", 20));
+            if (root.has("live_keep_screen_off")) ed.putBoolean("live_keep_screen_off", root.optBoolean("live_keep_screen_off", false));
             if (root.has("theme_mode")) ed.putInt("theme_mode", root.optInt("theme_mode", THEME_DARK));
             if (root.has("bg_opacity")) ed.putInt("bg_opacity", root.optInt("bg_opacity", 100));
             if (root.has("period_days")) ed.putInt("period_days", root.optInt("period_days", 30));
@@ -389,13 +494,31 @@ public class Prefs {
             if (root.has("alert_enabled")) ed.putBoolean("alert_enabled", root.optBoolean("alert_enabled", false));
             JSONObject alerts = root.optJSONObject("alerts");
             if (alerts != null) {
+                for (String existingKey : sp(ctx).getAll().keySet()) {
+                    if (existingKey.startsWith("alert_low_")
+                            || existingKey.startsWith("alert_high_")
+                            || existingKey.startsWith("alert_pct_")
+                            || "alert_low".equals(existingKey)
+                            || "alert_high".equals(existingKey)) {
+                        ed.remove(existingKey);
+                    }
+                }
                 Iterator<String> keys = alerts.keys();
                 while (keys.hasNext()) {
                     String secid = keys.next();
                     JSONObject ao = alerts.optJSONObject(secid);
                     if (ao != null) {
-                        ed.putLong("alert_low_" + secid, Double.doubleToRawLongBits(ao.optDouble("low", 0.0)));
-                        ed.putLong("alert_high_" + secid, Double.doubleToRawLongBits(ao.optDouble("high", 0.0)));
+                        double low = ao.optDouble("low", 0.0);
+                        double high = ao.optDouble("high", 0.0);
+                        low = (Double.isFinite(low) && low > 0.0) ? low : 0.0;
+                        high = (Double.isFinite(high) && high > 0.0) ? high : 0.0;
+                        ed.putLong("alert_low_" + secid, Double.doubleToRawLongBits(low));
+                        ed.putLong("alert_high_" + secid, Double.doubleToRawLongBits(high));
+                        if (ao.has("pct")) {
+                            double pct = ao.optDouble("pct", 0.0);
+                            pct = (Double.isFinite(pct) && pct > 0.0) ? pct : 0.0;
+                            ed.putLong("alert_pct_" + secid, Double.doubleToRawLongBits(pct));
+                        }
                     }
                 }
             }

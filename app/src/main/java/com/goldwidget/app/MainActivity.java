@@ -3,7 +3,6 @@ package com.goldwidget.app;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -16,18 +15,18 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
-import android.transition.Fade;
-import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -46,6 +45,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -54,7 +54,6 @@ import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -65,15 +64,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final int[] CIRCLE_PALETTE = new int[]{
+    private static final int[] DOT_PALETTE = new int[]{
+            Color.parseColor("#27C2CA"), // 品牌青
+            Color.parseColor("#3A96EE"), // 品牌蓝
+            Color.parseColor("#4EE0A8"), // 薄荷绿
+            Color.parseColor("#F59E0B"), // 琥珀金
             Color.parseColor("#8B7CF6"), // 柔紫
-            Color.parseColor("#E96D7E"), // 珊瑚粉
-            Color.parseColor("#F5A64B"), // 暖杏橙
-            Color.parseColor("#92C956"), // 青柠绿
-            Color.parseColor("#24B89B"), // 薄荷青
-            Color.parseColor("#54A0FF"), // 天空蓝
-            Color.parseColor("#A78BFA"), // 丁香紫
-            Color.parseColor("#F28C5E")  // 蜜桃橙
+            Color.parseColor("#EC6B7E"), // 珊瑚粉
+            Color.parseColor("#0EA5E9"), // 天空蓝
+            Color.parseColor("#10B981")  // 翡翠绿
     };
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -96,11 +95,12 @@ public class MainActivity extends Activity {
     private View[] pages;
     private FrameLayout[] navTabs;
 
-    private TextView tvEditScope, tvGreetingLine1, tvGreetingLine2, tvPreviewSource;
+    private TextView tvEditScope, tvPreviewSource;
     private TextView tvPreviewTitle, tvPreviewPrice, tvPreviewUnit, tvPreviewChange, tvPreviewMeta, tvPreviewHolding;
     private TextView tvBentoChartCaption, tvBentoRightLabel, tvBentoRightValue;
-    private TextView tvCompanionIcon, tvCompanionTitle, tvCompanionDesc, btnHomeLiveToggle;
-    private TextView tvMiuiStatus, tvLedgerSummary, tvAlertTarget, tvAlertSummary, tvVersionSubtitle;
+    private TextView tvCompanionTitle, tvCompanionDesc, btnHomeLiveToggle;
+    private TextView tvMiuiStatus, tvLedgerTarget, tvLedgerSummary, tvAlertTarget, tvAlertSummary;
+    private TextView tvVersionSubtitle, tvLiveSettingsSub;
     private ImageView ivPreviewChart;
     private ImageButton btnRefreshNow;
     private LinearLayout llSymbolCircles, llBentoBars, llHomeQuickList, llWatchlistContainer, llLotsContainer;
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
 
     private RadioGroup rgTheme, rgOpacity, rgPeriod, rgPreviewPeriod, rgColor, rgInterval;
     private Switch swHolding, swAlert, swLockSymbol, swSymbolDot;
-    private EditText etAddCode, etAddName, etLotPrice, etLotGrams, etAlertLow, etAlertHigh;
+    private EditText etAddCode, etAddName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -177,8 +177,6 @@ public class MainActivity extends Activity {
         };
 
         tvEditScope = findViewById(R.id.tv_edit_scope);
-        tvGreetingLine1 = findViewById(R.id.tv_greeting_line1);
-        tvGreetingLine2 = findViewById(R.id.tv_greeting_line2);
         tvPreviewSource = findViewById(R.id.tv_preview_source);
         tvPreviewTitle = findViewById(R.id.tv_preview_title);
         tvPreviewPrice = findViewById(R.id.tv_preview_price);
@@ -191,16 +189,17 @@ public class MainActivity extends Activity {
         tvBentoRightLabel = findViewById(R.id.tv_bento_right_label);
         tvBentoRightValue = findViewById(R.id.tv_bento_right_value);
 
-        tvCompanionIcon = findViewById(R.id.tv_companion_icon);
         tvCompanionTitle = findViewById(R.id.tv_companion_title);
         tvCompanionDesc = findViewById(R.id.tv_companion_desc);
         btnHomeLiveToggle = findViewById(R.id.btn_home_live_toggle);
 
         tvMiuiStatus = findViewById(R.id.tv_miui_status);
+        tvLedgerTarget = findViewById(R.id.tv_ledger_target);
         tvLedgerSummary = findViewById(R.id.tv_ledger_summary);
         tvAlertTarget = findViewById(R.id.tv_alert_target);
         tvAlertSummary = findViewById(R.id.tv_alert_summary);
         tvVersionSubtitle = findViewById(R.id.tv_version_subtitle);
+        tvLiveSettingsSub = findViewById(R.id.tv_live_settings_sub);
 
         ivPreviewChart = findViewById(R.id.iv_preview_chart);
         btnRefreshNow = findViewById(R.id.btn_refresh_now);
@@ -226,10 +225,6 @@ public class MainActivity extends Activity {
 
         etAddCode = findViewById(R.id.et_add_code);
         etAddName = findViewById(R.id.et_add_name);
-        etLotPrice = findViewById(R.id.et_lot_price);
-        etLotGrams = findViewById(R.id.et_lot_grams);
-        etAlertLow = findViewById(R.id.et_alert_low);
-        etAlertHigh = findViewById(R.id.et_alert_high);
     }
 
     private void bindActions() {
@@ -264,12 +259,15 @@ public class MainActivity extends Activity {
         });
         attachSpringPress(btnSwap);
 
-        findViewById(R.id.btn_switch_scope).setOnClickListener(v -> showScopePicker());
+        findViewById(R.id.btn_switch_scope).setOnClickListener(v -> {
+            performHaptic(v, true);
+            showScopePicker();
+        });
         findViewById(R.id.btn_jump_widgets).setOnClickListener(v -> switchTab(2, true));
         findViewById(R.id.btn_jump_watch).setOnClickListener(v -> switchTab(1, true));
         findViewById(R.id.card_bento_status).setOnClickListener(v -> {
             WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
-            boolean showHolding = active.isCnyGold() && Prefs.isHoldingEnabled(this) && Prefs.getHoldGrams(this) > 0;
+            boolean showHolding = Prefs.isHoldingEnabled(this) && Prefs.getHoldGrams(this, active.secid) > 0;
             switchTab(showHolding ? 3 : 2, true);
         });
         findViewById(R.id.card_bento_chart).setOnClickListener(v -> {
@@ -278,21 +276,24 @@ public class MainActivity extends Activity {
             refreshFromCacheOnly();
         });
 
-        btnHomeLiveToggle.setOnClickListener(v -> {
+        View.OnClickListener liveToggleClick = v -> {
             performHaptic(v, false);
-            LiveWatchService.toggle(this);
-            updateCompanionCard(Prefs.getActiveSymbol(this, activeWidgetId),
-                    Prefs.loadCacheBySecid(this, Prefs.getActiveSymbol(this, activeWidgetId).secid));
-        });
+            WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
+            LiveWatchService.toggle(this, active.secid);
+            updateCompanionCard(active, Prefs.loadCacheBySecid(this, active.secid));
+        };
+        btnHomeLiveToggle.setOnClickListener(liveToggleClick);
+        findViewById(R.id.card_companion).setOnClickListener(liveToggleClick);
 
         findViewById(R.id.btn_sync_style).setOnClickListener(v -> {
+            performHaptic(v, false);
             Prefs.syncGlobalStyleToAllWidgets(this);
             refreshFromCacheOnly();
             Toast.makeText(this, "已将全局主题与透明度同步到所有桌面小组件", Toast.LENGTH_SHORT).show();
         });
 
         findViewById(R.id.btn_pin_gold).setOnClickListener(v ->
-                pinPresetCard(GoldWidgetMediumProvider.class, "118.AU9999", "国内金价 4×2"));
+                pinPresetCard(GoldWidgetMediumProvider.class, "118.AU9999", "浙商积存金 4×2"));
         findViewById(R.id.btn_pin_sh).setOnClickListener(v ->
                 pinPresetCard(GoldWidgetMediumProvider.class, "1.000001", "上证指数 4×2"));
         findViewById(R.id.btn_pin_dxy).setOnClickListener(v ->
@@ -307,6 +308,7 @@ public class MainActivity extends Activity {
                 pinPresetCard(GoldWidgetLargeProvider.class, null, "完整大卡 4×4"));
 
         bindQuickPresetChip(R.id.chip_gold_cny, "118.AU9999");
+        bindQuickPresetChip(R.id.chip_gold_ldn, "122.XAU");
         bindQuickPresetChip(R.id.chip_gold_usd, "101.GC00Y");
         bindQuickPresetChip(R.id.chip_dxy, "100.UDI");
         bindQuickPresetChip(R.id.chip_sh_idx, "1.000001");
@@ -317,14 +319,26 @@ public class MainActivity extends Activity {
         bindQuickPresetChip(R.id.chip_ndx, "100.NDX");
 
         findViewById(R.id.btn_add_watch).setOnClickListener(v -> addWatchEntry());
-        findViewById(R.id.btn_add_lot).setOnClickListener(v -> addHoldingLot());
-        findViewById(R.id.btn_save_alert).setOnClickListener(v -> saveAlerts());
-        findViewById(R.id.btn_battery_opt).setOnClickListener(v -> requestIgnoreBatteryOptimization());
-        findViewById(R.id.btn_miui_autostart).setOnClickListener(v -> openMiuiAutoStartOrPower());
-        findViewById(R.id.btn_miui_perm).setOnClickListener(v -> openMiuiPermissionEditor());
-        findViewById(R.id.btn_miui_notif).setOnClickListener(v -> openAppNotificationSettings());
-        findViewById(R.id.btn_export_backup).setOnClickListener(v -> exportBackupToClipboard());
-        findViewById(R.id.btn_import_backup).setOnClickListener(v -> importBackupFromClipboard());
+        findViewById(R.id.btn_open_add_lot).setOnClickListener(v -> {
+            performHaptic(v, true);
+            showAddLotSheet();
+        });
+        findViewById(R.id.btn_open_edit_alert).setOnClickListener(v -> {
+            performHaptic(v, true);
+            showEditAlertSheet();
+        });
+        findViewById(R.id.row_live_settings).setOnClickListener(v -> {
+            performHaptic(v, true);
+            showLiveWatchSettingsSheet();
+        });
+        findViewById(R.id.row_backup_settings).setOnClickListener(v -> {
+            performHaptic(v, true);
+            showBackupSheet();
+        });
+        findViewById(R.id.row_keepalive_settings).setOnClickListener(v -> {
+            performHaptic(v, true);
+            showKeepAliveSheet();
+        });
 
         int[] springIds = {
                 R.id.btn_pin_gold, R.id.btn_pin_sh, R.id.btn_pin_dxy,
@@ -335,15 +349,13 @@ public class MainActivity extends Activity {
 
         bindImeDone(etAddCode, this::addWatchEntry);
         bindImeDone(etAddName, this::addWatchEntry);
-        bindImeDone(etLotGrams, this::addHoldingLot);
-        bindImeDone(etAlertHigh, this::saveAlerts);
     }
 
     private void syncVersionSubtitle() {
         try {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             if (tvVersionSubtitle != null) {
-                tvVersionSubtitle.setText("每日金价工具箱  ·  v" + pi.versionName);
+                tvVersionSubtitle.setText("每日金价  ·  v" + pi.versionName);
             }
         } catch (Exception ignored) {
         }
@@ -406,18 +418,18 @@ public class MainActivity extends Activity {
         playedEntrance = true;
         View[] cards = new View[]{
                 findViewById(R.id.hero_card),
+                findViewById(R.id.card_companion),
                 findViewById(R.id.card_bento_chart),
-                findViewById(R.id.card_bento_status),
-                findViewById(R.id.card_companion)
+                findViewById(R.id.card_bento_status)
         };
         for (int i = 0; i < cards.length; i++) {
             View c = cards[i];
             if (c == null) continue;
             c.setAlpha(0f);
-            c.setTranslationY(dp(16));
+            c.setTranslationY(dp(14));
             c.animate().alpha(1f).translationY(0f)
-                    .setStartDelay(i * 45L)
-                    .setDuration(280L)
+                    .setStartDelay(i * 40L)
+                    .setDuration(260L)
                     .setInterpolator(new DecelerateInterpolator())
                     .start();
         }
@@ -449,7 +461,7 @@ public class MainActivity extends Activity {
         int dot = raw.indexOf('.');
         if (dot <= 0) return raw;
         SpannableStringBuilder ssb = new SpannableStringBuilder(raw);
-        ssb.setSpan(new RelativeSizeSpan(0.72f), dot, raw.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ssb.setSpan(new RelativeSizeSpan(0.70f), dot, raw.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return ssb;
     }
 
@@ -473,30 +485,504 @@ public class MainActivity extends Activity {
         lastDisplayedPrice = targetPrice;
     }
 
+    // ==================== Modern Bottom Sheets ====================
+
     private void showQuickFabMenu() {
-        String[] items = new String[]{
-                "添加自选标的（股票/指数/ETF/外汇）",
-                "一键推送「国内金价 4×2」到桌面",
-                "记一笔黄金定投加仓",
-                "立即刷新全部行情"
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("快捷工具")
-                .setItems(items, (d, which) -> {
-                    if (which == 0) {
-                        switchTab(1, true);
-                        etAddCode.requestFocus();
-                    } else if (which == 1) {
-                        pinPresetCard(GoldWidgetMediumProvider.class, "118.AU9999", "国内金价 4×2");
-                    } else if (which == 2) {
-                        switchTab(3, true);
-                        etLotPrice.requestFocus();
-                    } else if (which == 3) {
-                        fetchAndRender(true);
-                    }
-                })
-                .show();
+        List<BentoBottomSheet.GridItem> grid = new ArrayList<>();
+        grid.add(new BentoBottomSheet.GridItem(
+                R.drawable.ic_plus,
+                Color.parseColor("#2227C2CA"),
+                Color.parseColor("#1AA8B8"),
+                "添加自选标的",
+                "股票 / 指数 / ETF / 外汇",
+                () -> {
+                    switchTab(1, true);
+                    if (etAddCode != null) etAddCode.requestFocus();
+                }
+        ));
+        grid.add(new BentoBottomSheet.GridItem(
+                R.drawable.ic_widget_add,
+                Color.parseColor("#223A96EE"),
+                Color.parseColor("#3A96EE"),
+                "推送金价上桌",
+                "一键添加 4×2 走势卡片",
+                () -> pinPresetCard(GoldWidgetMediumProvider.class, "118.AU9999", "浙商积存金 4×2")
+        ));
+        grid.add(new BentoBottomSheet.GridItem(
+                R.drawable.ic_wallet,
+                Color.parseColor("#22F59E0B"),
+                Color.parseColor("#E58A00"),
+                "记一笔定投",
+                "自动计算均价与成本线",
+                this::showAddLotSheet
+        ));
+        grid.add(new BentoBottomSheet.GridItem(
+                R.drawable.ic_sync_refresh,
+                Color.parseColor("#2210B981"),
+                Color.parseColor("#10B981"),
+                "立即刷新行情",
+                "同步全部桌面小组件",
+                () -> fetchAndRender(true)
+        ));
+        BentoBottomSheet.showGridSheet(this, "快捷工具", "选择常用操作", grid);
     }
+
+    private void showScopePicker() {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+        List<BentoBottomSheet.ActionItem> items = new ArrayList<>();
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_palette,
+                Color.parseColor("#2227C2CA"),
+                Color.parseColor("#1AA8B8"),
+                "全局默认配置",
+                "所有新添加的桌面卡片自动继承",
+                activeWidgetId == 0,
+                true,
+                () -> {
+                    activeWidgetId = 0;
+                    syncControlsFromPrefs();
+                    renderPreviewCurrent();
+                }
+        ));
+
+        addProviderActionItems(mgr, GoldWidgetStripProvider.class, "超薄单行 4×1", items);
+        addProviderActionItems(mgr, GoldWidgetMediumProvider.class, "走势中号 4×2", items);
+        addProviderActionItems(mgr, GoldWidgetSmallProvider.class, "迷你小号 2×2", items);
+        addProviderActionItems(mgr, GoldWidgetLargeProvider.class, "完整大号 4×4", items);
+        addProviderActionItems(mgr, GoldWidgetListProvider.class, "自选行情榜 4×2", items);
+
+        BentoBottomSheet.showActionSheet(this, "选择编辑范围", "可针对单张桌面小组件独立调整外观与标的", items, null);
+    }
+
+    private void addProviderActionItems(AppWidgetManager mgr, Class<?> cls, String name,
+                                        List<BentoBottomSheet.ActionItem> out) {
+        int[] arr = mgr.getAppWidgetIds(new ComponentName(this, cls));
+        if (arr == null) return;
+        for (int id : arr) {
+            final int wid = id;
+            WatchEntry sym = Prefs.getActiveSymbol(this, id);
+            String lockTag = (cls != GoldWidgetListProvider.class && Prefs.isSymbolLocked(this, id)) ? " · 已锁定" : "";
+            String sub = cls == GoldWidgetListProvider.class ? "多标的排行卡片" : (sym.name + " (" + sym.code + ")" + lockTag);
+            out.add(new BentoBottomSheet.ActionItem(
+                    R.drawable.ic_widget_add,
+                    Color.parseColor("#223A96EE"),
+                    Color.parseColor("#3A96EE"),
+                    name + " #" + id,
+                    sub,
+                    activeWidgetId == id,
+                    true,
+                    () -> {
+                        activeWidgetId = wid;
+                        syncControlsFromPrefs();
+                        renderPreviewCurrent();
+                    }
+            ));
+        }
+    }
+
+    private void showWatchItemMenu(List<WatchEntry> list, int idx) {
+        WatchEntry w = list.get(idx);
+        WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
+        boolean isCurrent = w.secid.equals(active.secid);
+
+        List<BentoBottomSheet.ActionItem> actions = new ArrayList<>();
+        actions.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_spark,
+                Color.parseColor("#2227C2CA"),
+                Color.parseColor("#1AA8B8"),
+                "设为当前预览",
+                "切换到首页主行情卡片查看",
+                isCurrent,
+                true,
+                () -> {
+                    Prefs.setActiveSymbolSecid(this, activeWidgetId, w.secid);
+                    refreshFromCacheOnly();
+                    fetchAndRender(false);
+                    switchTab(0, true);
+                }
+        ));
+        actions.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_pin_top,
+                Color.parseColor("#223A96EE"),
+                Color.parseColor("#3A96EE"),
+                "置顶到首位",
+                "同步到 4×2 自选行情榜第一行",
+                false,
+                idx > 0,
+                () -> {
+                    WatchEntry moved = list.remove(idx);
+                    list.add(0, moved);
+                    Prefs.saveWatchlist(this, list);
+                    Prefs.invalidateRenderSig(this);
+                    refreshFromCacheOnly();
+                    WidgetUpdater.refreshAsync(this, true);
+                    Toast.makeText(this, "已置顶 " + moved.name, Toast.LENGTH_SHORT).show();
+                }
+        ));
+        actions.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_edit,
+                Color.parseColor("#22F59E0B"),
+                Color.parseColor("#E58A00"),
+                "修改显示短名",
+                "缩短名称更适合小尺寸桌面卡片",
+                false,
+                true,
+                () -> showRenameWatchDialog(list, idx)
+        ));
+        actions.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_arrow_up,
+                getColor(R.color.surface_subtle),
+                getColor(R.color.text_secondary),
+                "上移一位",
+                null,
+                false,
+                idx > 0,
+                () -> {
+                    Collections.swap(list, idx, idx - 1);
+                    Prefs.saveWatchlist(this, list);
+                    Prefs.invalidateRenderSig(this);
+                    refreshFromCacheOnly();
+                    WidgetUpdater.refreshAsync(this, true);
+                }
+        ));
+        actions.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_arrow_down,
+                getColor(R.color.surface_subtle),
+                getColor(R.color.text_secondary),
+                "下移一位",
+                null,
+                false,
+                idx < list.size() - 1,
+                () -> {
+                    Collections.swap(list, idx, idx + 1);
+                    Prefs.saveWatchlist(this, list);
+                    Prefs.invalidateRenderSig(this);
+                    refreshFromCacheOnly();
+                    WidgetUpdater.refreshAsync(this, true);
+                }
+        ));
+
+        BentoBottomSheet.ActionItem destructive = new BentoBottomSheet.ActionItem(
+                R.drawable.ic_trash,
+                0, 0,
+                "移出自选",
+                null,
+                false,
+                true,
+                () -> {
+                    if (list.size() <= 1) {
+                        Toast.makeText(this, "至少保留 1 个关注标的", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    WatchEntry removed = list.remove(idx);
+                    Prefs.saveWatchlist(this, list);
+                    if (Prefs.isLiveWatchActive(this) && removed.secid.equals(Prefs.getLiveWatchSecid(this))) {
+                        LiveWatchService.toggle(this, list.get(0).secid);
+                    }
+                    Prefs.invalidateRenderSig(this);
+                    refreshFromCacheOnly();
+                    WidgetUpdater.refreshAsync(this, true);
+                }
+        );
+
+        BentoBottomSheet.showActionSheet(this, w.name, w.marketTag + " · " + w.code, actions, destructive);
+    }
+
+    private void showRenameWatchDialog(List<WatchEntry> list, int idx) {
+        WatchEntry w = list.get(idx);
+        List<BentoBottomSheet.InputField> fields = new ArrayList<>();
+        fields.add(new BentoBottomSheet.InputField(
+                "卡片显示短名",
+                "如：浙商积存金 / 黄金ETF",
+                w.name,
+                InputType.TYPE_CLASS_TEXT
+        ));
+        BentoBottomSheet.showInputSheet(this, "修改显示短名", w.marketTag + " · " + w.code, fields, "保存短名", vals -> {
+            String next = vals.isEmpty() ? "" : vals.get(0).trim();
+            if (next.isEmpty()) {
+                Toast.makeText(this, "名称不能为空", Toast.LENGTH_SHORT).show();
+                return false;
+            }
+            w.name = next;
+            Prefs.saveWatchlist(this, list);
+            refreshFromCacheOnly();
+            return true;
+        });
+    }
+
+    private void showAddLotSheet() {
+        WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
+        String unitQty = HoldingLot.qtyUnitLabel(active);
+        List<BentoBottomSheet.InputField> fields = new ArrayList<>();
+        fields.add(new BentoBottomSheet.InputField(
+                "买入单价 (" + active.unit + ")",
+                "请输入成交单价",
+                "",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ));
+        fields.add(new BentoBottomSheet.InputField(
+                "买入数量 (" + unitQty + ")",
+                "请输入克重或份额",
+                "",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ));
+
+        BentoBottomSheet.showInputSheet(this, "记一笔定投买入", "当前标的：" + active.name + " (" + active.code + ")", fields, "保存流水", vals -> {
+            double price = parseDouble(vals.get(0));
+            double qty = parseDouble(vals.get(1));
+            if (price <= 0 || qty <= 0) {
+                Toast.makeText(this, "请填写有效的买入单价与数量", Toast.LENGTH_SHORT).show();
+                return false;
+            }
+            List<HoldingLot> lots = Prefs.getHoldingLots(this);
+            String today = new SimpleDateFormat("MM-dd", Locale.US).format(new Date());
+            lots.add(new HoldingLot(active.secid, today, price, qty));
+            Prefs.saveHoldingLots(this, lots);
+            Prefs.setHoldingEnabled(this, true);
+            if (swHolding != null) swHolding.setChecked(true);
+            renderLotsEditor();
+            refreshFromCacheOnly();
+            Toast.makeText(this, "已记入 " + active.name + " 持仓，均价已同步到成本线", Toast.LENGTH_SHORT).show();
+            return true;
+        });
+    }
+
+    private void showEditAlertSheet() {
+        WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
+        double al = Prefs.getAlertLow(this, active.secid);
+        double ah = Prefs.getAlertHigh(this, active.secid);
+        double ap = Prefs.getAlertPct(this, active.secid);
+
+        List<BentoBottomSheet.InputField> fields = new ArrayList<>();
+        fields.add(new BentoBottomSheet.InputField(
+                "低价提醒 (" + active.unit + "，留空关闭)",
+                "价格跌破此值时提醒",
+                al > 0 ? String.valueOf(al) : "",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ));
+        fields.add(new BentoBottomSheet.InputField(
+                "高价提醒 (" + active.unit + "，留空关闭)",
+                "价格突破此值时提醒",
+                ah > 0 ? String.valueOf(ah) : "",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ));
+        fields.add(new BentoBottomSheet.InputField(
+                "日内涨跌幅异动提醒 ±%（如 1.5，留空关闭）",
+                "单日涨跌幅达到此百分比时提醒",
+                ap > 0 ? String.valueOf(ap) : "",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ));
+
+        BentoBottomSheet.showInputSheet(this, "编辑提醒阈值", "当前标的：" + active.name + " (" + active.code + ")", fields, "保存阈值", vals -> {
+            double lo = parseOptionalPositive(vals.get(0));
+            double hi = parseOptionalPositive(vals.get(1));
+            double pct = parseOptionalPositive(vals.get(2));
+            if (lo < 0 || hi < 0 || pct < 0) {
+                Toast.makeText(this, "请输入有效的正数阈值，留空则关闭对应提醒", Toast.LENGTH_SHORT).show();
+                return false;
+            }
+            if (lo > 0 && hi > 0 && lo >= hi) {
+                Toast.makeText(this, "低价提醒需低于高价提醒", Toast.LENGTH_SHORT).show();
+                return false;
+            }
+            Prefs.setAlertLow(this, active.secid, lo);
+            Prefs.setAlertHigh(this, active.secid, hi);
+            Prefs.setAlertPct(this, active.secid, pct);
+            if (lo > 0 || hi > 0 || pct > 0) {
+                Prefs.setAlertEnabled(this, true);
+                if (swAlert != null) swAlert.setChecked(true);
+                if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 201);
+                }
+            }
+            PriceAlertManager.checkAndNotify(this, active, Prefs.loadCacheBySecid(this, active.secid));
+            renderAlertSummary();
+            Toast.makeText(this, active.name + " 到价与异动提醒已保存", Toast.LENGTH_SHORT).show();
+            return true;
+        });
+    }
+
+    private void showLiveWatchSettingsSheet() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        // Duration
+        body.addView(makeSheetLabel("单次盯盘时长"));
+        RadioGroup rgDur = makeSegmentedGroup(
+                new String[]{"3分钟", "10分钟", "30分钟"},
+                new int[]{3, 10, 30},
+                Prefs.getLiveDurationMinutes(this),
+                val -> {
+                    Prefs.setLiveDurationMinutes(this, val);
+                    syncLiveSettingsSubtitle();
+                    renderPreviewCurrent();
+                }
+        );
+        body.addView(rgDur);
+
+        // Tick interval
+        TextView lblTick = makeSheetLabel("盯盘刷新频率");
+        ((LinearLayout.LayoutParams) lblTick.getLayoutParams()).topMargin = dp(14);
+        body.addView(lblTick);
+        RadioGroup rgTick = makeSegmentedGroup(
+                new String[]{"10秒", "20秒", "30秒"},
+                new int[]{10, 20, 30},
+                Prefs.getLiveTickSeconds(this),
+                val -> {
+                    Prefs.setLiveTickSeconds(this, val);
+                    syncLiveSettingsSubtitle();
+                    renderPreviewCurrent();
+                }
+        );
+        body.addView(rgTick);
+
+        // Screen off switch
+        Switch swOff = new Switch(this);
+        swOff.setText("息屏后继续保持盯盘（耗电略增）");
+        swOff.setTextColor(getColor(R.color.text_primary));
+        swOff.setTextSize(13.5f);
+        swOff.setThumbResource(R.drawable.switch_thumb);
+        swOff.setTrackResource(R.drawable.switch_track);
+        swOff.setChecked(Prefs.isLiveKeepScreenOff(this));
+        swOff.setOnCheckedChangeListener((b, checked) -> {
+            Prefs.setLiveKeepScreenOff(this, checked);
+            syncLiveSettingsSubtitle();
+            renderPreviewCurrent();
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(16);
+        body.addView(swOff, slp);
+
+        BentoBottomSheet.showCustomSheet(this, "超级岛与实时盯盘", "控制状态栏实时胶囊的持续时间与刷新频率", body);
+    }
+
+    private void showBackupSheet() {
+        List<BentoBottomSheet.ActionItem> items = new ArrayList<>();
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_backup,
+                Color.parseColor("#2227C2CA"),
+                Color.parseColor("#1AA8B8"),
+                "复制备份配置到剪贴板",
+                "包含全部自选标的、持仓流水与提醒阈值",
+                false, true,
+                this::exportBackupToClipboard
+        ));
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_check,
+                Color.parseColor("#223A96EE"),
+                Color.parseColor("#3A96EE"),
+                "从剪贴板恢复配置",
+                "覆盖当前自选与持仓，并同步至全部小组件",
+                false, true,
+                this::importBackupFromClipboard
+        ));
+        BentoBottomSheet.showActionSheet(this, "备份与数据恢复", "换机或重装时可快速迁移全部配置", items, null);
+    }
+
+    private void showKeepAliveSheet() {
+        List<BentoBottomSheet.ActionItem> items = new ArrayList<>();
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_shield,
+                Color.parseColor("#2210B981"),
+                Color.parseColor("#10B981"),
+                "电池优化设为「无限制」",
+                "防止 HyperOS 后台冻结导致小组件停更",
+                false, true,
+                this::requestIgnoreBatteryOptimization
+        ));
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_spark,
+                Color.parseColor("#2227C2CA"),
+                Color.parseColor("#1AA8B8"),
+                "自启动与省电策略管理",
+                "重启手机后自动恢复后台行情定时刷新",
+                false, true,
+                this::openMiuiAutoStartOrPower
+        ));
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_widget_add,
+                Color.parseColor("#223A96EE"),
+                Color.parseColor("#3A96EE"),
+                "桌面快捷方式权限",
+                "开启后支持在应用内「一键上桌」添加小组件",
+                false, true,
+                this::openMiuiPermissionEditor
+        ));
+        items.add(new BentoBottomSheet.ActionItem(
+                R.drawable.ic_bell,
+                Color.parseColor("#22F59E0B"),
+                Color.parseColor("#E58A00"),
+                "通知与超级岛焦点胶囊",
+                "管理到价提醒与状态栏实时胶囊显示权限",
+                false, true,
+                this::openAppNotificationSettings
+        ));
+        String sub = tvMiuiStatus != null ? tvMiuiStatus.getText().toString() : "";
+        BentoBottomSheet.showActionSheet(this, "HyperOS 后台保活与权限", sub, items, null);
+    }
+
+    private TextView makeSheetLabel(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(getColor(R.color.text_secondary));
+        tv.setTextSize(12.5f);
+        tv.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private interface IntConsumer {
+        void accept(int val);
+    }
+
+    private RadioGroup makeSegmentedGroup(String[] labels, int[] values, int currentVal, IntConsumer onSelect) {
+        RadioGroup rg = new RadioGroup(this);
+        rg.setOrientation(LinearLayout.HORIZONTAL);
+        rg.setBackgroundResource(R.drawable.seg_track_bg);
+        int pad = dp(3);
+        rg.setPadding(pad, pad, pad, pad);
+        rg.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+        int checkId = View.NO_ID;
+        for (int i = 0; i < labels.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            int id = View.generateViewId();
+            rb.setId(id);
+            rb.setTag(values[i]);
+            rb.setButtonDrawable(null);
+            rb.setBackgroundResource(R.drawable.seg_item_bg);
+            rb.setGravity(Gravity.CENTER);
+            rb.setText(labels[i]);
+            rb.setTextSize(13f);
+            rb.setTextColor(getColorStateList(R.color.seg_text_color));
+            rb.setLayoutParams(new RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            rg.addView(rb);
+            if (values[i] == currentVal) checkId = id;
+        }
+        if (checkId != View.NO_ID) rg.check(checkId);
+        rg.setOnCheckedChangeListener((g, id) -> {
+            View checked = g.findViewById(id);
+            if (checked != null && checked.getTag() instanceof Integer) {
+                performHaptic(g, true);
+                onSelect.accept((Integer) checked.getTag());
+            }
+        });
+        return rg;
+    }
+
+    private void syncLiveSettingsSubtitle() {
+        if (tvLiveSettingsSub == null) return;
+        int dur = Prefs.getLiveDurationMinutes(this);
+        int tick = Prefs.getLiveTickSeconds(this);
+        boolean off = Prefs.isLiveKeepScreenOff(this);
+        tvLiveSettingsSub.setText(dur + "分钟 · 每" + tick + "秒刷新 · " + (off ? "息屏保持" : "息屏结束"));
+    }
+
+    // ==================== Preset Chips & Lifecycle ====================
 
     private void bindQuickPresetChip(int viewId, String secid) {
         View v = findViewById(viewId);
@@ -524,15 +1010,29 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        readWidgetIdFromIntent(intent);
+        boolean focused = readWidgetIdFromIntent(intent);
         syncControlsFromPrefs();
+        renderLotsEditor();
+        renderWatchlistEditor();
         renderPreviewCurrent();
+        if (focused) {
+            switchTab(0, true);
+            fetchAndRender(false);
+        }
     }
 
-    private void readWidgetIdFromIntent(Intent intent) {
+    private boolean readWidgetIdFromIntent(Intent intent) {
         if (intent != null) {
+            String focusSecid = intent.getStringExtra(LiveWatchService.EXTRA_FOCUS_SECID);
+            if (focusSecid != null && !focusSecid.isEmpty()) {
+                intent.removeExtra(LiveWatchService.EXTRA_FOCUS_SECID);
+                activeWidgetId = 0;
+                Prefs.setActiveSymbolSecid(this, 0, focusSecid);
+                return true;
+            }
             activeWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
         }
+        return false;
     }
 
     @Override
@@ -576,61 +1076,25 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    private void showScopePicker() {
-        AppWidgetManager mgr = AppWidgetManager.getInstance(this);
-        List<String> labels = new ArrayList<>();
-        List<Integer> ids = new ArrayList<>();
-        labels.add("全局默认配置（所有新卡片自动继承）");
-        ids.add(0);
-
-        addProviderIds(mgr, GoldWidgetStripProvider.class, "超薄单行 4×1", labels, ids);
-        addProviderIds(mgr, GoldWidgetMediumProvider.class, "走势中号 4×2", labels, ids);
-        addProviderIds(mgr, GoldWidgetSmallProvider.class, "迷你小号 2×2", labels, ids);
-        addProviderIds(mgr, GoldWidgetLargeProvider.class, "完整大号 4×4", labels, ids);
-        addProviderIds(mgr, GoldWidgetListProvider.class, "自选行情榜 4×2", labels, ids);
-
-        new AlertDialog.Builder(this)
-                .setTitle("选择编辑范围")
-                .setItems(labels.toArray(new String[0]), (d, which) -> {
-                    activeWidgetId = ids.get(which);
-                    syncControlsFromPrefs();
-                    renderPreviewCurrent();
-                })
-                .show();
-    }
-
-    private void addProviderIds(AppWidgetManager mgr, Class<?> cls, String name,
-                                List<String> labels, List<Integer> outIds) {
-        int[] arr = mgr.getAppWidgetIds(new ComponentName(this, cls));
-        if (arr == null) return;
-        for (int id : arr) {
-            WatchEntry sym = Prefs.getActiveSymbol(this, id);
-            String lockTag = (cls != GoldWidgetListProvider.class && Prefs.isSymbolLocked(this, id)) ? " [锁定]" : "";
-            String extra = cls == GoldWidgetListProvider.class ? "" : (" · " + sym.name + lockTag);
-            labels.add(name + " #" + id + extra);
-            outIds.add(id);
-        }
-    }
-
     private void updateSystemStatusText() {
+        if (tvMiuiStatus == null) return;
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         boolean ignoring = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
         boolean notifOk = Build.VERSION.SDK_INT < 33 ||
                 checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
-        String brand = Build.MANUFACTURER != null ? Build.MANUFACTURER : "Android";
         String livePill = "";
         if (Build.VERSION.SDK_INT >= 36) {
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 if (nm != null) {
                     boolean canPromote = Boolean.TRUE.equals(nm.getClass().getMethod("canPostPromotedNotifications").invoke(nm));
-                    livePill = "  |  实时胶囊：" + (canPromote ? "已开 ✓" : "未开");
+                    livePill = " · 胶囊" + (canPromote ? "已开" : "未开");
                 }
             } catch (Exception ignored) {
             }
         }
-        tvMiuiStatus.setText("设备：" + brand + " (Android " + Build.VERSION.RELEASE + ")  |  电池优化："
-                + (ignoring ? "已放行 ✓" : "受限 ⚠") + "  |  通知：" + (notifOk ? "已开 ✓" : "未开") + livePill);
+        tvMiuiStatus.setText("电池" + (ignoring ? "无限制 ✓" : "受限 ⚠")
+                + " · 通知" + (notifOk ? "已开 ✓" : "未开") + livePill);
     }
 
     private void syncControlsFromPrefs() {
@@ -647,18 +1111,17 @@ public class MainActivity extends Activity {
         rgPreviewPeriod.check(p == 1 ? R.id.rb_prev_p1 : (p == 7 ? R.id.rb_prev_p7 : (p == 90 ? R.id.rb_prev_p90 : R.id.rb_prev_p30)));
         rgColor.check(Prefs.isRedUp(this) ? R.id.rb_red_up : R.id.rb_green_up);
         int m = Prefs.getRefreshMinutes(this);
-        rgInterval.check(m == 30 ? R.id.rb_30m : (m == 120 ? R.id.rb_120m : (m == 0 ? R.id.rb_manual : R.id.rb_60m)));
+        rgInterval.check(m == 0 ? R.id.rb_manual : (m >= 60 ? R.id.rb_60m : (m == 30 ? R.id.rb_30m : R.id.rb_15m)));
 
         swLockSymbol.setChecked(Prefs.isSymbolLocked(this, activeWidgetId));
         swSymbolDot.setChecked(Prefs.isSymbolDotEnabled(this));
         swHolding.setChecked(Prefs.isHoldingEnabled(this));
         swAlert.setChecked(Prefs.isAlertEnabled(this));
-        tvAlertTarget.setText("当前提醒标的：" + active.name + " (" + active.unit + ")");
-        double al = Prefs.getAlertLow(this, active.secid);
-        double ah = Prefs.getAlertHigh(this, active.secid);
-        etAlertLow.setText(al > 0 ? String.valueOf(al) : "");
-        etAlertHigh.setText(ah > 0 ? String.valueOf(ah) : "");
+        tvAlertTarget.setText("当前标的：" + active.name + " (" + active.unit + ")");
+
+        syncLiveSettingsSubtitle();
         renderAlertSummary();
+        renderLotsEditor();
         initializing = false;
     }
 
@@ -701,7 +1164,7 @@ public class MainActivity extends Activity {
         rgInterval.setOnCheckedChangeListener((g, id) -> {
             if (initializing) return;
             performHaptic(g, true);
-            int mins = (id == R.id.rb_30m) ? 30 : (id == R.id.rb_120m ? 120 : (id == R.id.rb_manual ? 0 : 60));
+            int mins = (id == R.id.rb_manual) ? 0 : (id == R.id.rb_60m ? 60 : (id == R.id.rb_30m ? 30 : 15));
             Prefs.setRefreshMinutes(this, mins);
             GoldSyncJobService.schedule(this);
         });
@@ -730,104 +1193,75 @@ public class MainActivity extends Activity {
         });
     }
 
-    // ---------- 彩色圆形标的条（仿参考图顶部日期彩圆） ----------
-    private void renderSymbolCircles(WatchEntry active) {
+    // ---------- 极简横向标的胶囊条（V9 取代彩色圆球） ----------
+    private void renderSymbolPills(WatchEntry active) {
         if (llSymbolCircles == null) return;
         llSymbolCircles.removeAllViews();
         List<WatchEntry> list = Prefs.getWatchlist(this);
         for (int i = 0; i < list.size(); i++) {
             WatchEntry w = list.get(i);
             boolean selected = w.secid.equals(active.secid);
-            int color = CIRCLE_PALETTE[i % CIRCLE_PALETTE.length];
+            int dotColor = DOT_PALETTE[i % DOT_PALETTE.length];
 
-            LinearLayout col = new LinearLayout(this);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT);
-            colLp.setMarginEnd(i == list.size() - 1 ? 0 : dp(6));
-            col.setLayoutParams(colLp);
+            LinearLayout pill = new LinearLayout(this);
+            pill.setOrientation(LinearLayout.HORIZONTAL);
+            pill.setGravity(Gravity.CENTER_VERTICAL);
+            pill.setPadding(dp(12), dp(8), dp(14), dp(8));
 
-            TextView tvTop = new TextView(this);
-            tvTop.setText(shortCircleLabel(w));
-            tvTop.setTextSize(10.5f);
-            tvTop.setMaxLines(1);
-            tvTop.setTextColor(getColor(selected ? R.color.text_primary : R.color.text_muted));
-            tvTop.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-            col.addView(tvTop);
-
-            FrameLayout ring = new FrameLayout(this);
-            LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(dp(42), dp(42));
-            ringLp.topMargin = dp(6);
-            ring.setLayoutParams(ringLp);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.RECTANGLE);
+            bg.setCornerRadius(dp(99));
             if (selected) {
-                GradientDrawable ringBg = new GradientDrawable();
-                ringBg.setShape(GradientDrawable.OVAL);
-                ringBg.setColor(Color.TRANSPARENT);
-                ringBg.setStroke(dp(2), getColor(R.color.text_primary));
-                ring.setBackground(ringBg);
-                ring.setPadding(dp(3), dp(3), dp(3), dp(3));
+                bg.setColor(getColor(R.color.surface_pill_active));
+            } else {
+                bg.setColor(getColor(R.color.card_bg));
+                bg.setStroke(dp(1), getColor(R.color.card_border));
+            }
+            pill.setBackground(bg);
+
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i < list.size() - 1) plp.setMarginEnd(dp(8));
+            pill.setLayoutParams(plp);
+
+            View dot = new View(this);
+            GradientDrawable dg = new GradientDrawable();
+            dg.setShape(GradientDrawable.OVAL);
+            dg.setColor(selected ? getColor(R.color.brand_start) : dotColor);
+            dot.setBackground(dg);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+            dlp.setMarginEnd(dp(7));
+            pill.addView(dot, dlp);
+
+            TextView tv = new TextView(this);
+            tv.setText(w.name);
+            tv.setTextSize(13f);
+            tv.setMaxLines(1);
+            tv.setTextColor(getColor(selected ? R.color.fab_fg : R.color.text_primary));
+            tv.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+            pill.addView(tv);
+
+            if (selected && hsSymbolCircles != null) {
+                final View targetPill = pill;
+                hsSymbolCircles.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    int x = targetPill.getLeft() - (hsSymbolCircles.getWidth() - targetPill.getWidth()) / 2;
+                    hsSymbolCircles.smoothScrollTo(Math.max(0, x), 0);
+                });
             }
 
-            TextView circle = new TextView(this);
-            circle.setGravity(Gravity.CENTER);
-            circle.setText(shortCircleGlyph(w));
-            circle.setTextColor(Color.WHITE);
-            circle.setTextSize(12.5f);
-            circle.setTypeface(null, android.graphics.Typeface.BOLD);
-            GradientDrawable fill = new GradientDrawable();
-            fill.setShape(GradientDrawable.OVAL);
-            fill.setColor(color);
-            circle.setBackground(fill);
-            ring.addView(circle, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-
-            if (selected) {
-                ring.setScaleX(1.08f);
-                ring.setScaleY(1.08f);
-                final View targetCol = col;
-                if (hsSymbolCircles != null) {
-                    hsSymbolCircles.post(() -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        int x = targetCol.getLeft() - (hsSymbolCircles.getWidth() - targetCol.getWidth()) / 2;
-                        hsSymbolCircles.smoothScrollTo(Math.max(0, x), 0);
-                    });
-                }
-            }
-            col.addView(ring);
-            col.setOnClickListener(v -> {
+            pill.setOnClickListener(v -> {
                 performHaptic(v, true);
                 Prefs.setActiveSymbolSecid(this, activeWidgetId, w.secid);
                 refreshFromCacheOnly();
                 fetchAndRender(false);
             });
-            attachSpringPress(col);
-            llSymbolCircles.addView(col);
+            attachSpringPress(pill);
+            llSymbolCircles.addView(pill);
         }
     }
 
-    private String shortCircleLabel(WatchEntry w) {
-        if (w.isCnyGold()) return "上金";
-        if (w.isUsdGold()) return "纽约";
-        if ("100.UDI".equals(w.secid)) return "外汇";
-        return w.marketTag;
-    }
-
-    private String shortCircleGlyph(WatchEntry w) {
-        if (w.isCnyGold()) return "金";
-        if (w.isUsdGold()) return "Au";
-        if ("100.UDI".equals(w.secid)) return "美";
-        if ("1.000001".equals(w.secid)) return "上";
-        if ("0.399001".equals(w.secid)) return "深";
-        if ("0.399006".equals(w.secid)) return "创";
-        if ("1.000300".equals(w.secid)) return "沪";
-        if ("100.HSI".equals(w.secid)) return "恒";
-        if ("100.NDX".equals(w.secid)) return "纳";
-        String trimmed = w.name != null ? w.name.trim() : "";
-        if (trimmed.isEmpty()) return "•";
-        return new String(Character.toChars(trimmed.codePointAt(0)));
-    }
-
-    // ---------- Bento 右卡 7 根极简竖条（仿参考图预算进度条） ----------
+    // ---------- Bento 右卡 7 根极简竖条 ----------
     private void renderBentoBars(WatchEntry active, GoldData data) {
         if (llBentoBars == null) return;
         llBentoBars.removeAllViews();
@@ -880,11 +1314,14 @@ public class MainActivity extends Activity {
             llBentoBars.addView(slot);
         }
 
-        if (active.isCnyGold() && Prefs.isHoldingEnabled(this) && Prefs.getHoldGrams(this) > 0 && data != null) {
-            double profit = (data.currentPrice - Prefs.getCostPrice(this)) * Prefs.getHoldGrams(this);
+        double activeQty = Prefs.getHoldGrams(this, active.secid);
+        double activeCost = Prefs.getCostPrice(this, active.secid);
+        if (Prefs.isHoldingEnabled(this) && activeQty > 0 && activeCost > 0 && data != null) {
+            double profit = (data.currentPrice - activeCost) * activeQty;
             String s = profit >= 0 ? "+" : "";
-            tvBentoRightLabel.setText("金价持仓浮盈");
-            tvBentoRightValue.setText(String.format(Locale.US, "%s¥%.0f", s, profit));
+            String curr = HoldingLot.currencySymbol(active);
+            tvBentoRightLabel.setText(active.name + "持仓浮盈");
+            tvBentoRightValue.setText(String.format(Locale.US, "%s%s%.0f", s, curr, profit));
         } else {
             tvBentoRightLabel.setText("桌面小组件");
             tvBentoRightValue.setText(widgetCount > 0 ? ("已放置 " + widgetCount + " 张") : "点击一键上桌");
@@ -903,29 +1340,29 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(10), dp(10), dp(10), dp(10));
-            if (selected) row.setBackgroundResource(R.drawable.bento_inset_bg);
+            row.setPadding(dp(12), dp(11), dp(12), dp(11));
+            row.setBackgroundResource(selected ? R.drawable.bento_inset_bg : R.drawable.ripple_row_bg);
 
             View dot = new View(this);
             GradientDrawable dg = new GradientDrawable();
             dg.setShape(GradientDrawable.OVAL);
-            dg.setColor(CIRCLE_PALETTE[i % CIRCLE_PALETTE.length]);
+            dg.setColor(DOT_PALETTE[i % DOT_PALETTE.length]);
             dot.setBackground(dg);
-            row.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
+            row.addView(dot, new LinearLayout.LayoutParams(dp(9), dp(9)));
 
             TextView tvName = new TextView(this);
             tvName.setText(w.name);
             tvName.setTextColor(getColor(R.color.text_primary));
-            tvName.setTextSize(13.5f);
-            tvName.setTypeface(null, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            tvName.setTextSize(14f);
+            tvName.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             nlp.setMarginStart(dp(10));
             row.addView(tvName, nlp);
 
             TextView tvVal = new TextView(this);
             tvVal.setFontFeatureSettings("tnum");
-            tvVal.setTextSize(13f);
-            tvVal.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvVal.setTextSize(13.5f);
+            tvVal.setTypeface(null, Typeface.BOLD);
             if (cached != null && !cached.points.isEmpty()) {
                 double pct = cached.getChangePercent();
                 String s = pct >= 0 ? "+" : "";
@@ -949,19 +1386,29 @@ public class MainActivity extends Activity {
     }
 
     private void updateCompanionCard(WatchEntry active, GoldData data) {
-        if (tvCompanionIcon == null) return;
-        tvCompanionIcon.setText(shortCircleGlyph(active));
+        if (tvCompanionTitle == null) return;
         boolean live = Prefs.isLiveWatchActive(this);
+        int durMin = Prefs.getLiveDurationMinutes(this);
+        int tickSec = Prefs.getLiveTickSeconds(this);
+        boolean keepOff = Prefs.isLiveKeepScreenOff(this);
         if (live) {
-            tvCompanionTitle.setText("实时盯盘守护中");
-            tvCompanionDesc.setText("每 20 秒同步小组件与通知胶囊，息屏自动结束");
-            btnHomeLiveToggle.setText("● 停止实时盯盘");
+            WatchEntry liveEntry = Prefs.getLiveWatchEntry(this);
+            if (liveEntry.secid.equals(active.secid)) {
+                tvCompanionTitle.setText("正在盯盘 · " + liveEntry.name);
+                tvCompanionDesc.setText("每 " + tickSec + " 秒同步胶囊" + (keepOff ? " · 息屏保持" : " · 息屏结束"));
+                btnHomeLiveToggle.setText("停止盯盘");
+            } else {
+                tvCompanionTitle.setText("当前盯盘：" + liveEntry.name);
+                tvCompanionDesc.setText("点击切换为实时盯盘 " + active.name);
+                btnHomeLiveToggle.setText("切换盯盘");
+            }
         } else {
-            tvCompanionTitle.setText(active.name + " · " + MarketSchedule.getSessionLabel(active));
+            tvCompanionTitle.setText(active.name + " · 超级岛实时盯盘");
             String src = (data != null && data.sourceName != null && !data.sourceName.isEmpty())
-                    ? ("数据源：" + data.sourceName) : "随时点击下方按钮开启 3 分钟盯盘";
+                    ? (data.sourceName + " · " + durMin + "分钟")
+                    : ("点击开启 " + durMin + " 分钟状态栏胶囊盯盘");
             tvCompanionDesc.setText(src);
-            btnHomeLiveToggle.setText("● 开启 3 分钟盯盘");
+            btnHomeLiveToggle.setText("开启盯盘");
         }
     }
 
@@ -1002,111 +1449,67 @@ public class MainActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(12), dp(12), dp(8), dp(12));
-            if (isActive) row.setBackgroundResource(R.drawable.bento_inset_bg);
+            row.setBackgroundResource(isActive ? R.drawable.bento_inset_bg : R.drawable.ripple_row_bg);
             LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             rowLp.topMargin = (i == 0 ? 0 : dp(6));
             row.setLayoutParams(rowLp);
 
-            LinearLayout leftCol = new LinearLayout(this);
-            leftCol.setOrientation(LinearLayout.VERTICAL);
-            leftCol.setOnClickListener(v -> {
+            row.setOnClickListener(v -> {
+                performHaptic(v, true);
                 Prefs.setActiveSymbolSecid(this, activeWidgetId, w.secid);
                 refreshFromCacheOnly();
                 fetchAndRender(false);
                 switchTab(0, true);
             });
 
+            LinearLayout leftCol = new LinearLayout(this);
+            leftCol.setOrientation(LinearLayout.VERTICAL);
+
             SpannableStringBuilder titleSb = new SpannableStringBuilder("● " + w.name);
-            titleSb.setSpan(new ForegroundColorSpan(CIRCLE_PALETTE[i % CIRCLE_PALETTE.length]), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            titleSb.setSpan(new ForegroundColorSpan(DOT_PALETTE[i % DOT_PALETTE.length]), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             TextView tvName = new TextView(this);
             tvName.setText(titleSb);
             tvName.setTextColor(getColor(R.color.text_primary));
-            tvName.setTextSize(14f);
-            tvName.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvName.setTextSize(14.5f);
+            tvName.setTypeface(null, Typeface.BOLD);
             leftCol.addView(tvName);
 
             TextView tvCode = new TextView(this);
             tvCode.setText(w.marketTag + " · " + w.code + (isActive ? "  ·  当前查看" : ""));
             tvCode.setTextColor(getColor(isActive ? R.color.accent_fresh : R.color.text_muted));
-            tvCode.setTextSize(11f);
+            tvCode.setTextSize(11.5f);
             leftCol.addView(tvCode);
 
             row.addView(leftCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (i > 0) {
+                row.addView(makePillBtn("↑", false, v -> {
+                    performHaptic(v, true);
+                    Collections.swap(list, idx, idx - 1);
+                    Prefs.saveWatchlist(this, list);
+                    Prefs.invalidateRenderSig(this);
+                    refreshFromCacheOnly();
+                    WidgetUpdater.refreshAsync(this, true);
+                }));
+            }
             row.addView(makePillBtn("上桌", true, v ->
                     pinPresetCard(GoldWidgetMediumProvider.class, w.secid, w.name + " 4×2")));
-            row.addView(makePillBtn("⋯", false, v -> showWatchItemMenu(list, idx)));
+            row.addView(makePillBtn("⋯", false, v -> {
+                performHaptic(v, true);
+                showWatchItemMenu(list, idx);
+            }));
             llWatchlistContainer.addView(row);
         }
-    }
-
-    private void showWatchItemMenu(List<WatchEntry> list, int idx) {
-        WatchEntry w = list.get(idx);
-        String[] actions = new String[]{"设为当前预览", "修改短名（适合小卡片）", "上移一位", "下移一位", "移出自选"};
-        new AlertDialog.Builder(this)
-                .setTitle(w.name + " (" + w.code + ")")
-                .setItems(actions, (d, which) -> {
-                    if (which == 0) {
-                        Prefs.setActiveSymbolSecid(this, activeWidgetId, w.secid);
-                        refreshFromCacheOnly();
-                        fetchAndRender(false);
-                        switchTab(0, true);
-                    } else if (which == 1) {
-                        showRenameWatchDialog(list, idx);
-                    } else if (which == 2 && idx > 0) {
-                        Collections.swap(list, idx, idx - 1);
-                        Prefs.saveWatchlist(this, list);
-                        refreshFromCacheOnly();
-                        WidgetUpdater.refreshAsync(this, true);
-                    } else if (which == 3 && idx < list.size() - 1) {
-                        Collections.swap(list, idx, idx + 1);
-                        Prefs.saveWatchlist(this, list);
-                        refreshFromCacheOnly();
-                        WidgetUpdater.refreshAsync(this, true);
-                    } else if (which == 4) {
-                        if (list.size() <= 1) {
-                            Toast.makeText(this, "至少保留 1 个关注标的", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        list.remove(idx);
-                        Prefs.saveWatchlist(this, list);
-                        refreshFromCacheOnly();
-                        WidgetUpdater.refreshAsync(this, true);
-                    }
-                })
-                .show();
-    }
-
-    private void showRenameWatchDialog(List<WatchEntry> list, int idx) {
-        WatchEntry w = list.get(idx);
-        EditText et = new EditText(this);
-        et.setText(w.name);
-        et.setSelection(w.name.length());
-        et.setSingleLine(true);
-        et.setPadding(40, 28, 40, 28);
-        new AlertDialog.Builder(this)
-                .setTitle("修改显示短名")
-                .setView(et)
-                .setPositiveButton("保存", (d, which) -> {
-                    String next = et.getText().toString().trim();
-                    if (!next.isEmpty()) {
-                        w.name = next;
-                        Prefs.saveWatchlist(this, list);
-                        refreshFromCacheOnly();
-                    }
-                })
-                .setNegativeButton("取消", null)
-                .show();
     }
 
     private Button makePillBtn(String text, boolean accent, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextSize(11f);
+        b.setTextSize(11.5f);
         b.setStateListAnimator(null);
         b.setTextColor(getColor(accent ? R.color.accent_fresh : R.color.text_secondary));
         b.setBackgroundResource(accent ? R.drawable.btn_accent_soft_bg : R.drawable.chip_pill_bg);
-        b.setPadding(dp(12), dp(5), dp(12), dp(5));
+        b.setPadding(dp(12), dp(6), dp(12), dp(6));
         b.setMinimumWidth(0);
         b.setMinWidth(0);
         b.setMinimumHeight(0);
@@ -1119,76 +1522,81 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    private void addHoldingLot() {
-        double price = parseDouble(etLotPrice.getText().toString());
-        double grams = parseDouble(etLotGrams.getText().toString());
-        if (price <= 0 || grams <= 0) {
-            Toast.makeText(this, "请填写有效的买入单价与克重", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        List<HoldingLot> lots = Prefs.getHoldingLots(this);
-        String today = new SimpleDateFormat("MM-dd", Locale.US).format(new Date());
-        lots.add(new HoldingLot(today, price, grams));
-        Prefs.saveHoldingLots(this, lots);
-        Prefs.setHoldingEnabled(this, true);
-        swHolding.setChecked(true);
-        etLotPrice.setText("");
-        etLotGrams.setText("");
-        hideKeyboard();
-        renderLotsEditor();
-        refreshFromCacheOnly();
-        Toast.makeText(this, "已记入加仓流水，均价已同步到成本线", Toast.LENGTH_SHORT).show();
-    }
-
     private void renderLotsEditor() {
+        if (llLotsContainer == null) return;
         llLotsContainer.removeAllViews();
-        List<HoldingLot> lots = Prefs.getHoldingLots(this);
-        if (lots.isEmpty()) {
-            tvLedgerSummary.setText("暂未记录买入流水（记一笔后自动计算加权成本）");
-            return;
+        WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
+        String unitQty = HoldingLot.qtyUnitLabel(active);
+        if (tvLedgerTarget != null) {
+            tvLedgerTarget.setText("当前标的：" + active.name + " (" + active.unit + ")");
         }
-        double totalG = HoldingLot.totalGrams(lots);
-        double avgP = HoldingLot.weightedAvgPrice(lots);
-        tvLedgerSummary.setText(String.format(Locale.US, "共 %d 笔  ·  总克重 %.2f  ·  加权均价 %.2f",
-                lots.size(), totalG, avgP));
 
-        for (int i = 0; i < lots.size(); i++) {
-            final int idx = i;
-            HoldingLot l = lots.get(i);
+        List<HoldingLot> allLots = Prefs.getHoldingLots(this);
+        List<HoldingLot> curLots = HoldingLot.forSecid(allLots, active.secid);
+
+        StringBuilder summary = new StringBuilder();
+        if (curLots.isEmpty()) {
+            summary.append(active.name).append(" 暂未记录买入流水");
+        } else {
+            double totalQ = HoldingLot.totalGrams(curLots);
+            double avgP = HoldingLot.weightedAvgPrice(curLots);
+            String pFmt = "%." + active.decimals + "f";
+            summary.append(String.format(Locale.US, "%s：共 %d 笔 · %.2f%s · 均价 " + pFmt,
+                    active.name, curLots.size(), totalQ, unitQty, avgP));
+        }
+
+        java.util.Set<String> heldSecids = HoldingLot.uniqueSecids(allLots);
+        if (heldSecids.size() >= 2) {
+            List<WatchEntry> wl = Prefs.getWatchlist(this);
+            double totalCnyPnl = 0.0;
+            int pricedCount = 0;
+            for (String s : heldSecids) {
+                WatchEntry matched = WatchEntry.findPresetBySecid(s);
+                for (WatchEntry w : wl) {
+                    if (w.secid.equals(s)) { matched = w; break; }
+                }
+                if (matched == null || !HoldingLot.isCnyDenominated(matched)) continue;
+                GoldData gd = Prefs.loadCacheBySecid(this, s);
+                double q = HoldingLot.totalGrams(allLots, s);
+                double avg = HoldingLot.weightedAvgPrice(allLots, s);
+                if (gd != null && gd.currentPrice > 0 && q > 0 && avg > 0) {
+                    totalCnyPnl += (gd.currentPrice - avg) * q;
+                    pricedCount++;
+                }
+            }
+            if (pricedCount >= 2) {
+                String ps = totalCnyPnl >= 0 ? "+" : "";
+                summary.append(String.format(Locale.US, "\n人民币持仓汇总（%d个标的）：总浮盈 %s¥%.1f",
+                        pricedCount, ps, totalCnyPnl));
+            }
+        }
+        tvLedgerSummary.setText(summary.toString());
+
+        String pFmt = "%." + active.decimals + "f";
+        for (int i = 0; i < allLots.size(); i++) {
+            final int globalIdx = i;
+            HoldingLot l = allLots.get(i);
+            if (!active.secid.equals(l.secid)) continue;
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(4), 0, dp(4));
+            row.setPadding(dp(4), dp(6), dp(2), dp(6));
 
             TextView tv = new TextView(this);
-            tv.setText(String.format(Locale.US, "%s  买入 %.2f × %.2f", l.date, l.price, l.grams));
+            tv.setFontFeatureSettings("tnum");
+            tv.setText(String.format(Locale.US, "%s  买入 " + pFmt + " × %.2f%s", l.date, l.price, l.grams, unitQty));
             tv.setTextColor(getColor(R.color.text_secondary));
-            tv.setTextSize(12f);
+            tv.setTextSize(12.5f);
             row.addView(tv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             row.addView(makePillBtn("删除", false, v -> {
-                lots.remove(idx);
-                Prefs.saveHoldingLots(this, lots);
-                renderLotsEditor();
-                refreshFromCacheOnly();
+                if (globalIdx >= 0 && globalIdx < allLots.size()) {
+                    allLots.remove(globalIdx);
+                    Prefs.saveHoldingLots(this, allLots);
+                    refreshFromCacheOnly();
+                }
             }));
             llLotsContainer.addView(row);
         }
-    }
-
-    private void saveAlerts() {
-        WatchEntry active = Prefs.getActiveSymbol(this, activeWidgetId);
-        boolean alertOn = swAlert.isChecked();
-        Prefs.setAlertEnabled(this, alertOn);
-        Prefs.setAlertLow(this, active.secid, parseDouble(etAlertLow.getText().toString()));
-        Prefs.setAlertHigh(this, active.secid, parseDouble(etAlertHigh.getText().toString()));
-        if (alertOn && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 201);
-        }
-        PriceAlertManager.checkAndNotify(this, active, Prefs.loadCacheBySecid(this, active.secid));
-        renderAlertSummary();
-        hideKeyboard();
-        Toast.makeText(this, active.name + " 到价提醒已保存", Toast.LENGTH_SHORT).show();
     }
 
     private void renderAlertSummary() {
@@ -1196,14 +1604,16 @@ public class MainActivity extends Activity {
         for (WatchEntry w : Prefs.getWatchlist(this)) {
             double lo = Prefs.getAlertLow(this, w.secid);
             double hi = Prefs.getAlertHigh(this, w.secid);
-            if (lo > 0 || hi > 0) {
+            double pct = Prefs.getAlertPct(this, w.secid);
+            if (lo > 0 || hi > 0 || pct > 0) {
                 if (sb.length() > 0) sb.append("  |  ");
                 sb.append(w.name).append(":");
                 if (lo > 0) sb.append(" ≤").append(lo);
                 if (hi > 0) sb.append(" ≥").append(hi);
+                if (pct > 0) sb.append(" ±").append(pct).append("%");
             }
         }
-        tvAlertSummary.setText(sb.length() > 0 ? ("已设阈值：" + sb) : "暂未设置任何标的阈值");
+        tvAlertSummary.setText(sb.length() > 0 ? ("已设阈值：" + sb) : "暂未设置任何标的阈值，点击右上角编辑");
     }
 
     private void exportBackupToClipboard() {
@@ -1292,14 +1702,11 @@ public class MainActivity extends Activity {
         String periodText = period == 1 ? "分时" : ("近" + period + "天");
         boolean locked = Prefs.isSymbolLocked(this, activeWidgetId);
 
-        renderSymbolCircles(entry);
+        renderSymbolPills(entry);
         renderHomeQuickList(entry);
         renderBentoBars(entry, data);
         updateCompanionCard(entry, data);
 
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        String hello = hour < 11 ? "早上好" : (hour < 18 ? "下午好" : "晚上好");
-        tvGreetingLine1.setText(hello + "，" + entry.name);
         tvPreviewTitle.setText(entry.name + (locked ? " · 已锁定" : "") + " · " + periodText);
         tvPreviewUnit.setText(entry.unit);
         tvPreviewSource.setText("● " + MarketSchedule.getSessionLabel(entry));
@@ -1308,7 +1715,6 @@ public class MainActivity extends Activity {
         if (data == null || data.points.isEmpty()) {
             String err = Prefs.getLastFetchError(this, entry.secid);
             boolean hasErr = err != null && !err.isEmpty();
-            tvGreetingLine2.setText(hasErr ? err : "正在同步最新行情");
             if (priceAnimator != null) priceAnimator.cancel();
             lastPriceSecid = entry.secid;
             lastDisplayedPrice = -1;
@@ -1320,7 +1726,7 @@ public class MainActivity extends Activity {
             tvPreviewMeta.setText("高 --  低 --");
             tvPreviewHolding.setVisibility(View.GONE);
             tvBentoChartCaption.setText(hasErr ? "点刷新重试" : "加载走势中");
-            ivPreviewChart.setImageBitmap(ChartRenderer.render(this, null, 480, 260, false, false, false, 0, redUp, palette, 0,
+            ivPreviewChart.setImageBitmap(ChartRenderer.render(this, null, 480, 260, false, false, false, 0, redUp, ThemePalette.forInAppChart(this), 0,
                     hasErr ? err : "同步走势中..."));
             return;
         }
@@ -1330,10 +1736,6 @@ public class MainActivity extends Activity {
         double pct = data.getChangePercent();
         String sign = amt >= 0 ? "+" : "";
         int trendColor = ChartRenderer.getTrendColor(amt >= 0, redUp);
-
-        String mood = Math.abs(pct) < 0.15 ? "波动平稳" : (amt > 0 ? ("今日上涨 " + sign + String.format(Locale.US, "%.2f%%", pct))
-                : ("今日回落 " + String.format(Locale.US, "%.2f%%", pct)));
-        tvGreetingLine2.setText(mood);
 
         animatePriceTo(entry, data.currentPrice);
         tvPreviewChange.setText(String.format(Locale.US, "%s" + pFmt + " (%s%.2f%%)", sign, amt, sign, pct));
@@ -1347,22 +1749,23 @@ public class MainActivity extends Activity {
         tvPreviewMeta.setText(String.format(Locale.US, "高 " + pFmt + "  低 " + pFmt, data.dayHigh, data.dayLow));
         tvBentoChartCaption.setText(periodText + (Math.abs(pct) >= 1.0 ? "波动显著" : "运行平稳"));
 
-        boolean holdEnabled = entry.isCnyGold() && Prefs.isHoldingEnabled(this);
-        double cost = Prefs.getCostPrice(this);
-        double grams = Prefs.getHoldGrams(this);
+        boolean holdEnabled = Prefs.isHoldingEnabled(this);
+        double cost = Prefs.getCostPrice(this, entry.secid);
+        double grams = Prefs.getHoldGrams(this, entry.secid);
         if (holdEnabled && cost > 0 && grams > 0) {
             double profit = (data.currentPrice - cost) * grams;
             double profitPct = (data.currentPrice - cost) / cost * 100.0;
             String ps = profit >= 0 ? "+" : "";
+            String curr = HoldingLot.currencySymbol(entry);
             tvPreviewHolding.setVisibility(View.VISIBLE);
-            tvPreviewHolding.setText(String.format(Locale.US, "定投浮盈 %s¥%.2f (%s%.2f%%) · 均价 %.2f",
-                    ps, profit, ps, profitPct, cost));
+            tvPreviewHolding.setText(String.format(Locale.US, "定投浮盈 %s%s%.2f (%s%.2f%%) · 均价 " + pFmt,
+                    ps, curr, profit, ps, profitPct, cost));
             tvPreviewHolding.setTextColor(ChartRenderer.getTrendColor(profit >= 0, redUp));
         } else {
             tvPreviewHolding.setVisibility(View.GONE);
         }
 
-        boolean isIntraday = (period == 1 && !data.intradayPoints.isEmpty());
+        boolean isIntraday = (period == 1 && data.intradayPoints.size() >= 2);
         ThemePalette chartPalette = ThemePalette.forInAppChart(this);
         Bitmap bmp = ChartRenderer.render(this, data.slice(period), 480, 260, false, false,
                 isIntraday, data.prevClose, redUp, chartPalette, (holdEnabled && cost > 0) ? cost : 0.0);
@@ -1387,11 +1790,11 @@ public class MainActivity extends Activity {
         v.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
-                view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80L)
+                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80L)
                         .setInterpolator(new DecelerateInterpolator()).start();
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 view.animate().scaleX(1f).scaleY(1f).setDuration(180L)
-                        .setInterpolator(new OvershootInterpolator(1.6f)).start();
+                        .setInterpolator(new OvershootInterpolator(1.5f)).start();
             }
             return false;
         });
@@ -1426,8 +1829,23 @@ public class MainActivity extends Activity {
     }
 
     private double parseDouble(String s) {
-        try { return (s == null || s.trim().isEmpty()) ? 0.0 : Double.parseDouble(s.trim()); }
-        catch (Exception e) { return 0.0; }
+        if (s == null || s.trim().isEmpty()) return 0.0;
+        try {
+            double v = Double.parseDouble(s.trim());
+            return Double.isFinite(v) ? v : 0.0;
+        } catch (Exception e) {
+            return 0.0;
+        }
+    }
+
+    private double parseOptionalPositive(String s) {
+        if (s == null || s.trim().isEmpty()) return 0.0;
+        try {
+            double v = Double.parseDouble(s.trim());
+            return (Double.isFinite(v) && v >= 0) ? v : -1.0;
+        } catch (Exception e) {
+            return -1.0;
+        }
     }
 
     private int dp(int v) {

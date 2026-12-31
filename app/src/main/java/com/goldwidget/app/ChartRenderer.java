@@ -29,18 +29,23 @@ public class ChartRenderer {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
         if (values == null || values.size() < 2) return bmp;
+        java.util.List<Double> clean = new java.util.ArrayList<>(values.size());
+        for (Double v : values) {
+            if (v != null && Double.isFinite(v)) clean.add(v);
+        }
+        if (clean.size() < 2) return bmp;
 
         int color = getTrendColor(isUp, redUp);
-        double min = prevClose > 0 ? prevClose : Double.MAX_VALUE;
-        double max = prevClose > 0 ? prevClose : -Double.MAX_VALUE;
-        for (double v : values) {
-            if (!Double.isFinite(v)) continue;
+        double safePrev = (Double.isFinite(prevClose) && prevClose > 0) ? prevClose : 0.0;
+        double min = safePrev > 0 ? safePrev : Double.MAX_VALUE;
+        double max = safePrev > 0 ? safePrev : -Double.MAX_VALUE;
+        for (double v : clean) {
             if (v < min) min = v;
             if (v > max) max = v;
         }
         if (min > max) return bmp;
         double range = max - min;
-        double ref = Math.max(0.001, Math.abs(values.get(values.size() - 1)));
+        double ref = Math.max(0.001, Math.abs(clean.get(clean.size() - 1)));
         double minRange = Math.max(0.0005, ref * 0.002);
         if (range < minRange) {
             max += minRange * 0.5;
@@ -53,8 +58,8 @@ public class ChartRenderer {
         float cw = w - padX * 2f;
         float ch = h - padY * 2f;
 
-        if (prevClose > 0) {
-            float refY = (float) (padY + ch * (1.0 - (prevClose - min) / range));
+        if (safePrev > 0) {
+            float refY = (float) (padY + ch * (1.0 - (safePrev - min) / range));
             Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG);
             dash.setColor(color);
             dash.setAlpha(155);
@@ -66,10 +71,10 @@ public class ChartRenderer {
 
         Path linePath = new Path();
         Path fillPath = new Path();
-        int n = values.size();
+        int n = clean.size();
         for (int i = 0; i < n; i++) {
             float x = padX + cw * i / (n - 1);
-            float y = (float) (padY + ch * (1.0 - (values.get(i) - min) / range));
+            float y = (float) (padY + ch * (1.0 - (clean.get(i) - min) / range));
             if (i == 0) {
                 linePath.moveTo(x, y);
                 fillPath.moveTo(x, h - padY);
@@ -128,7 +133,13 @@ public class ChartRenderer {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
 
-        if (points == null || points.size() < 2) {
+        List<GoldData.Point> clean = new java.util.ArrayList<>();
+        if (points != null) {
+            for (GoldData.Point pt : points) {
+                if (pt != null && Double.isFinite(pt.price)) clean.add(pt);
+            }
+        }
+        if (clean.size() < 2) {
             Paint emptyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             emptyPaint.setColor(palette.mutedText);
             emptyPaint.setTextSize(Math.max(18f, h * 0.14f));
@@ -136,6 +147,7 @@ public class ChartRenderer {
             canvas.drawText(emptyHint != null && !emptyHint.isEmpty() ? emptyHint : "正在同步走势...", w / 2f, h / 2f, emptyPaint);
             return bmp;
         }
+        points = clean;
 
         double first = points.get(0).price;
         double last = points.get(points.size() - 1).price;
@@ -146,17 +158,13 @@ public class ChartRenderer {
         double max = -Double.MAX_VALUE;
         double sum = 0;
         int maxIdx = 0, minIdx = 0;
-        int validCount = 0;
         for (int i = 0; i < points.size(); i++) {
             double p = points.get(i).price;
-            if (!Double.isFinite(p)) continue;
             sum += p;
-            validCount++;
             if (p < min) { min = p; minIdx = i; }
             if (p > max) { max = p; maxIdx = i; }
         }
-        if (validCount == 0 || min > max) return bmp;
-        double avgPrice = sum / validCount;
+        double avgPrice = sum / points.size();
 
         double primaryRefPrice;
         String primaryRefPrefix;
